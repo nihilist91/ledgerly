@@ -118,14 +118,25 @@ jobs:
             --user "${MAIL_USERNAME}:${MAIL_PASSWORD}" \
             --mail-from "${MAIL_USERNAME}" --mail-rcpt "${TO}" --upload-file mail.txt
 
-      - name: WhatsApp the link
+      # Telegram: sends the APK file itself (tap it in Telegram to install). Bots can upload up to 50 MB;
+      # bigger files fall back to a message with the download link.
+      - name: Telegram the APK
         env:
-          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
-          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
-        if: env.WHATSAPP_PHONE != '' && env.CALLMEBOT_APIKEY != ''
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         run: |
-          TEXT="📱 Ledgerly ${{ steps.meta.outputs.version }} (build ${GITHUB_RUN_NUMBER}) is ready: ${{ steps.release.outputs.url }}"
-          curl --silent --show-error --get "https://api.callmebot.com/whatsapp.php" \
-            --data-urlencode "phone=${WHATSAPP_PHONE}" \
-            --data-urlencode "text=${TEXT}" \
-            --data-urlencode "apikey=${CALLMEBOT_APIKEY}"
+          FILE="${{ steps.meta.outputs.file }}"
+          CAPTION="📱 Ledgerly ${{ steps.meta.outputs.version }} (build ${GITHUB_RUN_NUMBER})
+          $(git log -1 --pretty='%s')
+          ${{ steps.release.outputs.url }}"
+          API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
+          SIZE=$(stat -c %s "$FILE")
+          if [ "$SIZE" -lt 49000000 ]; then
+            curl --silent --show-error --fail -F chat_id="${TELEGRAM_CHAT_ID}" -F document=@"$FILE" \
+              --form-string caption="$CAPTION" "$API/sendDocument" > /dev/null
+          else
+            curl --silent --show-error --fail --data-urlencode chat_id="${TELEGRAM_CHAT_ID}" \
+              --data-urlencode text="$CAPTION" "$API/sendMessage" > /dev/null
+          fi
+          echo "Sent to Telegram ($((SIZE / 1048576)) MB APK)"
