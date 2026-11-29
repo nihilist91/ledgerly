@@ -1,0 +1,109 @@
+import * as SQLite from 'expo-sqlite';
+
+export const db = SQLite.openDatabaseSync('ledger.db');
+
+const MIGRATIONS: string[] = [
+  // v1
+  `
+  CREATE TABLE IF NOT EXISTS people (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    phone TEXT,
+    avatar_uri TEXT,
+    color TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS entries (
+    id TEXT PRIMARY KEY NOT NULL,
+    person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('loan','payment','note')),
+    direction TEXT CHECK (direction IN ('lent','borrowed')),
+    amount INTEGER NOT NULL DEFAULT 0,
+    note TEXT,
+    date INTEGER NOT NULL,
+    due_date INTEGER,
+    loan_id TEXT REFERENCES entries(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_entries_person ON entries(person_id);
+  CREATE INDEX IF NOT EXISTS idx_entries_loan ON entries(loan_id);
+  CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+  `,
+  // v2 — household money: souk trips, shopping list, expenses, bills, budgets, savings jars
+  `
+  CREATE TABLE IF NOT EXISTS trips (
+    id TEXT PRIMARY KEY NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    cash_start INTEGER,
+    cash_end INTEGER,
+    note TEXT
+  );
+  CREATE TABLE IF NOT EXISTS bills (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    amount INTEGER NOT NULL DEFAULT 0,
+    due_day INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    category TEXT NOT NULL,
+    date INTEGER NOT NULL,
+    trip_id TEXT REFERENCES trips(id) ON DELETE CASCADE,
+    bill_id TEXT REFERENCES bills(id) ON DELETE SET NULL,
+    period TEXT,
+    qty TEXT,
+    note TEXT,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(date);
+  CREATE INDEX IF NOT EXISTS idx_expenses_trip ON expenses(trip_id);
+  CREATE TABLE IF NOT EXISTS shopping_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    qty TEXT,
+    done INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    done_at INTEGER
+  );
+  CREATE TABLE IF NOT EXISTS budgets (
+    category TEXT PRIMARY KEY NOT NULL,
+    amount INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS jars (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    target INTEGER NOT NULL,
+    color TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS jar_moves (
+    id TEXT PRIMARY KEY NOT NULL,
+    jar_id TEXT NOT NULL REFERENCES jars(id) ON DELETE CASCADE,
+    amount INTEGER NOT NULL,
+    note TEXT,
+    date INTEGER NOT NULL
+  );
+  `,
+];
+
+export function migrate() {
+  db.execSync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const row = db.getFirstSync<{ user_version: number }>('PRAGMA user_version');
+  let version = row?.user_version ?? 0;
+  while (version < MIGRATIONS.length) {
+    db.withTransactionSync(() => {
+      db.execSync(MIGRATIONS[version]);
+    });
+    version++;
+    db.execSync(`PRAGMA user_version = ${version}`);
+  }
+}
