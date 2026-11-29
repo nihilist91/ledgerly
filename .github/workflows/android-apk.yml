@@ -121,22 +121,30 @@ jobs:
       # Telegram: sends the APK file itself (tap it in Telegram to install). Bots can upload up to 50 MB;
       # bigger files fall back to a message with the download link.
       - name: Telegram the APK
+        continue-on-error: true # a notification problem shouldn't mark the build as failed
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         run: |
           FILE="${{ steps.meta.outputs.file }}"
+          CHAT_ID=$(printf '%s' "$TELEGRAM_CHAT_ID" | tr -d '[:space:]') # tolerate stray spaces/newlines
+          TOKEN=$(printf '%s' "$TELEGRAM_BOT_TOKEN" | tr -d '[:space:]')
+          API="https://api.telegram.org/bot${TOKEN}"
           CAPTION="📱 Ledgerly ${{ steps.meta.outputs.version }} (build ${GITHUB_RUN_NUMBER})
           $(git log -1 --pretty='%s')
           ${{ steps.release.outputs.url }}"
-          API="https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}"
           SIZE=$(stat -c %s "$FILE")
           if [ "$SIZE" -lt 49000000 ]; then
-            curl --silent --show-error --fail -F chat_id="${TELEGRAM_CHAT_ID}" -F document=@"$FILE" \
-              --form-string caption="$CAPTION" "$API/sendDocument" > /dev/null
+            RES=$(curl --silent --show-error -F chat_id="$CHAT_ID" -F document=@"$FILE" --form-string caption="$CAPTION" "$API/sendDocument")
           else
-            curl --silent --show-error --fail --data-urlencode chat_id="${TELEGRAM_CHAT_ID}" \
-              --data-urlencode text="$CAPTION" "$API/sendMessage" > /dev/null
+            RES=$(curl --silent --show-error --data-urlencode chat_id="$CHAT_ID" --data-urlencode text="$CAPTION" "$API/sendMessage")
           fi
-          echo "Sent to Telegram ($((SIZE / 1048576)) MB APK)"
+          if echo "$RES" | grep -q '"ok":true'; then
+            echo "Sent to Telegram ($((SIZE / 1048576)) MB APK)"
+          else
+            # Telegram explains the problem in "description" (e.g. "chat not found", "Unauthorized")
+            echo "::error::Telegram refused: $(echo "$RES" | sed -n 's/.*"description":"\([^"]*\)".*/\1/p')"
+            echo "Chat ID length: ${#CHAT_ID} (yours should be 10 digits); token looks like 123456789:AA…: $([[ "$TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]{30,}$ ]] && echo yes || echo NO)"
+            exit 1
+          fi
