@@ -155,21 +155,23 @@ export default function PersonLedger() {
         </View>
       </Animated.View>
 
-      <FlatList
-        inverted
-        data={rows}
-        keyExtractor={(r) => (r.kind === 'day' ? r.key : r.kind === 'loan' ? r.loan.id : r.entry.id)}
-        contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 12 }}
-        renderItem={({ item, index }) => <LedgerItem row={item} currency={currency} personName={person.name} index={index} />}
-        ListEmptyComponent={
-          <View style={{ alignItems: 'center', padding: 40, transform: [{ scaleY: -1 }] }}>
-            <T muted style={{ textAlign: 'center' }}>
-              {t('person.empty', { name: firstName(person.name) })}
-            </T>
-          </View>
-        }
-        keyboardShouldPersistTaps="handled"
-      />
+      {rows.length === 0 ? (
+        // Shown outside the inverted list: Android mirrors an inverted list's empty view.
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 }}>
+          <T muted style={{ textAlign: 'center' }}>
+            {t('person.empty', { name: firstName(person.name) })}
+          </T>
+        </View>
+      ) : (
+        <FlatList
+          inverted
+          data={rows}
+          keyExtractor={(r) => (r.kind === 'day' ? r.key : r.kind === 'loan' ? r.loan.id : r.entry.id)}
+          contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 12 }}
+          renderItem={({ item, index }) => <LedgerItem row={item} currency={currency} personName={person.name} index={index} />}
+          keyboardShouldPersistTaps="handled"
+        />
+      )}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 10), borderTopWidth: 0.5, borderTopColor: c.border, backgroundColor: c.surface }}>
         <TextInput
