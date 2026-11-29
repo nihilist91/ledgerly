@@ -1,4 +1,4 @@
-export const CATEGORIES = ['food', 'transport', 'cafe', 'bills', 'phone', 'health', 'home', 'family', 'clothes', 'fun', 'other'] as const;
+export const CATEGORIES = ['food', 'transport', 'cafe', 'bills', 'phone', 'health', 'home', 'family', 'clothes', 'fun', 'debt', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const CATEGORY_META: Record<Category, { icon: string; color: string }> = {
@@ -12,6 +12,7 @@ export const CATEGORY_META: Record<Category, { icon: string; color: string }> = 
   family: { icon: 'heart-outline', color: '#E8735A' },
   clothes: { icon: 'shirt-outline', color: '#9B5DE5' },
   fun: { icon: 'game-controller-outline', color: '#F08A24' },
+  debt: { icon: 'swap-horizontal-outline', color: '#C2553A' },
   other: { icon: 'ellipsis-horizontal-circle-outline', color: '#7A8794' },
 };
 
@@ -27,6 +28,7 @@ export interface Expense {
   tripId: string | null;
   billId: string | null;
   period: string | null; // 'YYYY-MM' for bill payments
+  dartId: string | null; // set when this expense is a Dart contribution
   qty: string | null; // "2 kg", "3", "1 L"
   note: string | null;
   createdAt: number;
@@ -56,6 +58,45 @@ export interface Bill {
   amount: number; // usual amount (pre-fills the pay screen)
   dueDay: number; // 1-28
   category: Category;
+  active: boolean;
+  createdAt: number;
+  /** 1 = monthly, 2 = every two months… */
+  everyMonths: number;
+  /** A 'YYYY-MM' in which the bill is due (for everyMonths > 1). */
+  anchorMonth: string | null;
+}
+
+export interface Income {
+  id: string;
+  name: string;
+  amount: number; // usual amount
+  everyMonths: number;
+  day: number; // day of month it usually arrives
+  anchorMonth: string | null; // a month in which it arrives (for everyMonths > 1)
+  active: boolean;
+  createdAt: number;
+}
+
+export interface IncomeReceipt {
+  id: string;
+  incomeId: string;
+  period: string; // 'YYYY-MM'
+  amount: number;
+  date: number;
+}
+
+/** Dart / tontine: a rotating savings circle. */
+export interface Dart {
+  id: string;
+  name: string;
+  contribution: number; // per round
+  everyMonths: number;
+  members: number;
+  payout: number; // what the person whose turn it is receives
+  received: boolean; // I already got my payout
+  payoutDate: number | null; // when I got / will get it
+  firstDue: number; // date of the next contribution when the Dart was set up
+  paymentsAtSetup: number; // contributions still to make when set up
   active: boolean;
   createdAt: number;
 }

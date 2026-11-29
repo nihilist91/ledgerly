@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as m from '@/db/money';
 import { newId } from '@/db/repo';
 import { activeTrip, crossedBudgets, monthKey, monthTotals, tripLogged, type BudgetUse } from '@/lib/wallet';
-import type { Bill, Budgets, Category, Expense, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
+import type { Bill, Budgets, Category, Dart, Expense, Income, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
 import { UNLOGGED } from '@/lib/walletTypes';
 
 interface MoneyState extends m.MoneyData {
@@ -11,7 +11,18 @@ interface MoneyState extends m.MoneyData {
   refresh: () => void;
 
   /** Returns budgets that this expense just pushed past 80% / 100% (for an in-app warning). */
-  addExpense: (input: { name: string; amount: number; category: Category; date?: number; tripId?: string | null; billId?: string | null; period?: string | null; qty?: string | null; note?: string | null }) => BudgetUse[];
+  addExpense: (input: {
+    name: string;
+    amount: number;
+    category: Category;
+    date?: number;
+    tripId?: string | null;
+    billId?: string | null;
+    period?: string | null;
+    dartId?: string | null;
+    qty?: string | null;
+    note?: string | null;
+  }) => BudgetUse[];
   updateExpense: (e: Expense) => void;
   removeExpense: (id: string) => void;
 
@@ -27,6 +38,13 @@ interface MoneyState extends m.MoneyData {
   clearDone: () => void;
 
   saveBill: (b: Omit<Bill, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
+  saveIncome: (i: Omit<Income, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
+  removeIncome: (id: string) => void;
+  receiveIncome: (income: Income, amount: number, period: string) => void;
+  removeReceipt: (id: string) => void;
+  saveDart: (d: Omit<Dart, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
+  removeDart: (id: string) => void;
+  payDart: (dart: Dart, amount: number) => BudgetUse[];
   removeBill: (id: string) => void;
   payBill: (bill: Bill, amount: number, period: string) => BudgetUse[];
 
@@ -38,7 +56,7 @@ interface MoneyState extends m.MoneyData {
   removeMove: (id: string) => void;
 }
 
-const empty: m.MoneyData = { expenses: [], trips: [], shopping: [], bills: [], budgets: {} as Budgets, jars: [], jarMoves: [] };
+const empty: m.MoneyData = { expenses: [], trips: [], shopping: [], bills: [], budgets: {} as Budgets, jars: [], jarMoves: [], incomes: [], incomeReceipts: [], darts: [] };
 
 export const useMoney = create<MoneyState>((set, get) => ({
   ...empty,
@@ -60,6 +78,7 @@ export const useMoney = create<MoneyState>((set, get) => ({
       tripId: input.tripId ?? null,
       billId: input.billId ?? null,
       period: input.period ?? null,
+      dartId: input.dartId ?? null,
       qty: input.qty?.trim() || null,
       note: input.note?.trim() || null,
       createdAt: now,
@@ -96,7 +115,7 @@ export const useMoney = create<MoneyState>((set, get) => ({
     if (t.cashStart !== null && cashEnd !== null) {
       unlogged = t.cashStart - cashEnd - tripLogged(get().expenses, tripId);
       if (unlogged > 0) {
-        m.insertExpense({ id: newId(), name: UNLOGGED, amount: unlogged, category: 'food', date: now, tripId, billId: null, period: null, qty: null, note: null, createdAt: now });
+        m.insertExpense({ id: newId(), name: UNLOGGED, amount: unlogged, category: 'food', date: now, tripId, billId: null, period: null, dartId: null, qty: null, note: null, createdAt: now });
       }
     }
     m.clearDoneItems(); // bought items leave the list; forgotten ones stay for next time
@@ -145,6 +164,33 @@ export const useMoney = create<MoneyState>((set, get) => ({
     set(m.loadMoney());
   },
   payBill: (bill, amount, period) => get().addExpense({ name: bill.name, amount, category: bill.category, billId: bill.id, period }),
+
+  saveIncome: (i) => {
+    m.upsertIncome({ ...i, id: i.id ?? newId(), createdAt: i.createdAt ?? Date.now() });
+    set(m.loadMoney());
+  },
+  removeIncome: (id) => {
+    m.deleteIncome(id);
+    set(m.loadMoney());
+  },
+  receiveIncome: (income, amount, period) => {
+    const existing = get().incomeReceipts.find((r) => r.incomeId === income.id && r.period === period);
+    m.insertReceipt({ id: existing?.id ?? newId(), incomeId: income.id, period, amount, date: Date.now() });
+    set(m.loadMoney());
+  },
+  removeReceipt: (id) => {
+    m.deleteReceipt(id);
+    set(m.loadMoney());
+  },
+  saveDart: (d) => {
+    m.upsertDart({ ...d, id: d.id ?? newId(), createdAt: d.createdAt ?? Date.now() });
+    set(m.loadMoney());
+  },
+  removeDart: (id) => {
+    m.deleteDart(id);
+    set(m.loadMoney());
+  },
+  payDart: (dart, amount) => get().addExpense({ name: dart.name, amount, category: 'debt', dartId: dart.id }),
 
   setBudget: (key, amount) => {
     m.setBudget(key, amount);

@@ -1,5 +1,5 @@
 import { DAY, startOfDay } from './ledger';
-import type { Bill, Budgets, Category, Expense, Trip } from './walletTypes';
+import type { Bill, Budgets, Category, Dart, Expense, Income, IncomeReceipt, Trip } from './walletTypes';
 import { UNLOGGED } from './walletTypes';
 
 export const monthKey = (ts: number) => {
@@ -16,6 +16,36 @@ export function shiftMonth(key: string, delta: number) {
   const [y, m] = key.split('-').map(Number);
   const d = new Date(y, m - 1 + delta, 1);
   return monthKey(d.getTime());
+}
+
+/** Whole months from key a to key b (b − a). */
+export function monthDiff(a: string, b: string) {
+  const [ya, ma] = a.split('-').map(Number);
+  const [yb, mb] = b.split('-').map(Number);
+  return (yb - ya) * 12 + (mb - ma);
+}
+
+/** Does something that repeats every `every` months (anchored on `anchor`) happen in month `key`? */
+export function isDueMonth(every: number, anchor: string | null, key: string) {
+  if (every <= 1 || !anchor) return true;
+  return ((monthDiff(anchor, key) % every) + every) % every === 0;
+}
+
+/** First month ≥ fromKey in which it happens. */
+export function nextDueMonth(every: number, anchor: string | null, fromKey: string) {
+  let k = fromKey;
+  for (let i = 0; i < 24 && !isDueMonth(every, anchor, k); i++) k = shiftMonth(k, 1);
+  return k;
+}
+
+/** Same day-of-month, n months later (clamped to the month's length). */
+export function addMonths(ts: number, n: number) {
+  const d = new Date(ts);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, daysInMonth(monthKey(d.getTime()))));
+  return d.getTime();
 }
 
 export function daysInMonth(key: string) {
@@ -96,10 +126,71 @@ export function billDueDate(bill: Bill, period: string) {
 }
 
 export function billStatus(bill: Bill, expenses: Expense[], now = Date.now()): BillStatus {
-  const period = monthKey(now);
+  // For bills that repeat every N months, look at this month if it's a due month, otherwise the next one.
+  const period = nextDueMonth(bill.everyMonths, bill.anchorMonth, monthKey(now));
   const due = billDueDate(bill, period);
   const paid = expenses.find((e) => e.billId === bill.id && e.period === period);
   return { bill, period, due, paid, daysLeft: Math.round((startOfDay(due) - startOfDay(now)) / DAY) };
+}
+
+// ---------- income ----------
+export interface IncomeStatus {
+  income: Income;
+  period: string; // this month if due, else the next month it arrives
+  dueThisMonth: boolean;
+  expectedDate: number;
+  receipt: IncomeReceipt | undefined;
+}
+
+export function incomeStatus(income: Income, receipts: IncomeReceipt[], now = Date.now()): IncomeStatus {
+  const thisKey = monthKey(now);
+  const dueThisMonth = isDueMonth(income.everyMonths, income.anchorMonth, thisKey);
+  const period = dueThisMonth ? thisKey : nextDueMonth(income.everyMonths, income.anchorMonth, thisKey);
+  const [y, m] = period.split('-').map(Number);
+  const expectedDate = new Date(y, m - 1, Math.min(income.day, daysInMonth(period)), 12).getTime();
+  return { income, period, dueThisMonth, expectedDate, receipt: receipts.find((r) => r.incomeId === income.id && r.period === period) };
+}
+
+/** Income for a month: what actually arrived, and what's expected (received amounts + usual amounts still to come). */
+export function monthIncome(incomes: Income[], receipts: IncomeReceipt[], key: string) {
+  const received = receipts.filter((r) => r.period === key).reduce((s, r) => s + r.amount, 0);
+  let expected = 0;
+  for (const inc of incomes) {
+    if (!inc.active || !isDueMonth(inc.everyMonths, inc.anchorMonth, key)) continue;
+    const r = receipts.find((x) => x.incomeId === inc.id && x.period === key);
+    expected += r ? r.amount : inc.amount;
+  }
+  // Receipts for incomes that were later deleted/paused still count.
+  const orphan = receipts.filter((r) => r.period === key && !incomes.some((i) => i.active && i.id === r.incomeId)).reduce((s, r) => s + r.amount, 0);
+  return { received, expected: expected + orphan };
+}
+
+// ---------- Dart (rotating savings circle) ----------
+export interface DartStatus {
+  dart: Dart;
+  paidCount: number;
+  paidAmount: number;
+  left: number; // contributions still to make
+  leftAmount: number;
+  nextDue: number | null;
+  endDate: number;
+  done: boolean;
+}
+
+export function dartStatus(dart: Dart, expenses: Expense[]): DartStatus {
+  const paid = expenses.filter((e) => e.dartId === dart.id);
+  const paidCount = paid.length;
+  const left = Math.max(0, dart.paymentsAtSetup - paidCount);
+  return {
+    dart,
+    paidCount,
+    paidAmount: paid.reduce((s, e) => s + e.amount, 0),
+    left,
+    leftAmount: left * dart.contribution,
+    nextDue: left > 0 ? addMonths(dart.firstDue, paidCount * dart.everyMonths) : null,
+    endDate: addMonths(dart.firstDue, Math.max(0, dart.paymentsAtSetup - 1) * dart.everyMonths),
+    done: left === 0,
+  };
 }
 
 // ---------- trips & price memory ----------

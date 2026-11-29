@@ -7,8 +7,10 @@ import { Button, Chip, PressableScale, T, type IconName } from '@/components/ui'
 import { isRTL } from '@/i18n/core';
 import { useT } from '@/i18n/useT';
 import { evaluateLive } from '@/lib/calc';
+import { formatMonth } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { plainAmount, toMinor } from '@/lib/money';
+import { monthKey, nextDueMonth, shiftMonth } from '@/lib/wallet';
 import { CATEGORY_META, type Category } from '@/lib/walletTypes';
 import { useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
@@ -35,10 +37,30 @@ export default function BillForm() {
   const [day, setDay] = useState(existing?.dueDay ?? 1);
   const [category, setCategory] = useState<Category>(existing?.category ?? 'bills');
   const [active, setActive] = useState(existing?.active ?? true);
+  const [thisMonth] = useState(() => monthKey(Date.now()));
+  const [every, setEvery] = useState(existing?.everyMonths ?? 1);
+  // Which upcoming month is the next due one (only matters when every > 1)
+  const [nextOffset, setNextOffset] = useState(() => {
+    if (!existing || (existing.everyMonths ?? 1) <= 1) return 0;
+    const next = nextDueMonth(existing.everyMonths, existing.anchorMonth, thisMonth);
+    const [y1, m1] = thisMonth.split('-').map(Number);
+    const [y2, m2] = next.split('-').map(Number);
+    return (y2 - y1) * 12 + (m2 - m1);
+  });
 
   const save = () => {
     if (!name.trim()) return;
-    saveBill({ id: existing?.id, createdAt: existing?.createdAt, name: name.trim(), amount: toMinor(evaluateLive(amount) ?? 0), dueDay: day, category, active });
+    saveBill({
+      id: existing?.id,
+      createdAt: existing?.createdAt,
+      name: name.trim(),
+      amount: toMinor(evaluateLive(amount) ?? 0),
+      dueDay: day,
+      category,
+      active,
+      everyMonths: every,
+      anchorMonth: every > 1 ? shiftMonth(thisMonth, Math.min(nextOffset, every - 1)) : null,
+    });
     haptic.success();
     router.back();
   };
@@ -104,9 +126,30 @@ export default function BillForm() {
             <Ionicons name="add" size={22} color={c.text} />
           </PressableScale>
           <T v="caption" muted style={{ flex: 1 }}>
-            {t('bills.everyMonth')}
+            {t('bills.ofMonth')}
           </T>
         </View>
+
+        <T v="label" muted style={{ marginTop: 16, marginBottom: 8 }}>
+          {t('repeat.title')}
+        </T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {[1, 2, 3, 6, 12].map((n) => (
+            <Chip key={n} label={n === 1 ? t('repeat.monthly') : t('repeat.everyN', { n })} active={every === n} onPress={() => setEvery(n)} />
+          ))}
+        </View>
+        {every > 1 && (
+          <>
+            <T v="caption" muted style={{ marginTop: 12, marginBottom: 8 }}>
+              {t('repeat.nextIn')}
+            </T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {Array.from({ length: Math.min(every, 4) }, (_, k) => (
+                <Chip key={k} label={formatMonth(shiftMonth(thisMonth, k))} active={Math.min(nextOffset, every - 1) === k} onPress={() => setNextOffset(k)} />
+              ))}
+            </View>
+          </>
+        )}
 
         <T v="label" muted style={{ marginTop: 16, marginBottom: 8 }}>
           {t('wallet.category')}

@@ -28,6 +28,9 @@ All data lives on the phone in SQLite. No account, no server, no analytics.
 | Budgets | Monthly limit overall and/or per category, with a warning at 80% and when you go over |
 | Bills & recharges | Rent, electricity, water, internet, phone recharge… due day each month, a one-tap **Pay**, notifications 2 days before and on the day |
 | Savings jars | Goals with a target, deposits/withdrawals, progress, and a 🎉 when you reach it |
+| Income | Salary (monthly) and prime (every 2 months, or any interval). Mark each one received; Wallet shows **income − spending = left this month** |
+| Dart (tontine) | Contribution, members, payout, whether you already got your turn, payments left, next date and end month, with a reminder 3 days before and on the day. Payments go to the *Debts & Dart* category |
+| Repeating bills | Bills can repeat monthly or every 2, 3, 6 or 12 months |
 | Backup | Export a JSON backup (full restore, merge or replace) and CSV (opens in Excel/Sheets) through the Android share sheet |
 | UI | Light / Dark / System theme, mint = owed to me, coral = I owe, amber = partial/due soon. Haptics (can be turned off), Reanimated spring & entrance animations |
 

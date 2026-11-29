@@ -121,3 +121,46 @@ import { ar } from '../src/i18n/ar';
   }
   console.log(`i18n OK (${Object.keys(en).length} keys × 3 languages)`);
 }
+
+// ---------- v1.3: repeating schedules, income, Dart ----------
+import { addMonths, dartStatus, incomeStatus, isDueMonth, monthIncome, nextDueMonth } from '../src/lib/wallet';
+{
+  assert.equal(isDueMonth(2, '2026-10', '2026-12'), true);
+  assert.equal(isDueMonth(2, '2026-10', '2026-11'), false);
+  assert.equal(isDueMonth(2, '2026-10', '2026-08'), true); // works backwards too
+  assert.equal(nextDueMonth(2, '2026-10', '2026-11'), '2026-12');
+  assert.equal(nextDueMonth(3, '2026-12', '2027-01'), '2027-03');
+  // 31 Jan + 1 month clamps to 28 Feb
+  const feb = new Date(addMonths(new Date(2027, 0, 31, 12).getTime(), 1));
+  assert.equal(feb.getMonth(), 1);
+  assert.equal(feb.getDate(), 28);
+
+  const salary = { id: 's', name: 'Salary', amount: 679895, everyMonths: 1, day: 28, anchorMonth: null, active: true, createdAt: 0 };
+  const prime = { id: 'p', name: 'Prime', amount: 767133, everyMonths: 2, day: 30, anchorMonth: '2026-10', active: true, createdAt: 0 };
+  const receipts = [{ id: 'r1', incomeId: 's', period: '2026-12', amount: 679895, date: 1 }];
+  const dec = monthIncome([salary, prime], receipts, '2026-12');
+  assert.equal(dec.received, 679895);
+  assert.equal(dec.expected, 679895 + 767133);
+  assert.equal(monthIncome([salary, prime], [], '2027-01').expected, 679895); // no prime in January
+  const nov = new Date(2026, 10, 29, 12).getTime();
+  const ps = incomeStatus(prime, [], nov);
+  assert.equal(ps.dueThisMonth, false);
+  assert.equal(ps.period, '2026-12');
+
+  const dart = {
+    id: 'd', name: 'Dart', contribution: 500000, everyMonths: 2, members: 10, payout: 4500000, received: true, payoutDate: null,
+    firstDue: new Date(2026, 11, 30, 12).getTime(), paymentsAtSetup: 2, active: true, createdAt: 0,
+  };
+  let st = dartStatus(dart, []);
+  assert.equal(st.left, 2);
+  assert.equal(st.leftAmount, 1000000);
+  assert.equal(new Date(st.endDate).getMonth(), 1); // Feb 2027
+  const paid = [{ id: 'x', name: 'Dart', amount: 500000, category: 'debt', date: 2, tripId: null, billId: null, period: null, dartId: 'd', qty: null, note: null, createdAt: 2 }] as any;
+  st = dartStatus(dart, paid);
+  assert.equal(st.left, 1);
+  assert.equal(new Date(st.nextDue!).getMonth(), 1); // next is Feb
+  st = dartStatus(dart, [...paid, { ...paid[0], id: 'y' }]);
+  assert.equal(st.done, true);
+  assert.equal(st.nextDue, null);
+  console.log('v1.3 schedules/income/dart OK');
+}

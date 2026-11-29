@@ -11,8 +11,8 @@ import { budgetWarning } from '@/lib/budgetAlert';
 import { formatDate, formatMonth } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import { billStatus, budgetUsage, lastMonths, monthKey, monthTotals, shiftMonth, type BillStatus } from '@/lib/wallet';
-import { CATEGORY_META, UNLOGGED, type Bill, type Category } from '@/lib/walletTypes';
+import { billStatus, budgetUsage, dartStatus, incomeStatus, lastMonths, monthIncome, monthKey, monthTotals, shiftMonth, type BillStatus, type IncomeStatus, type DartStatus } from '@/lib/wallet';
+import { CATEGORY_META, UNLOGGED, type Category } from '@/lib/walletTypes';
 import { useCurrency } from '@/store/useLedger';
 import { jarBalance, useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
@@ -31,13 +31,18 @@ export default function Wallet() {
   const t = useT();
   const insets = useSafeAreaInsets();
   const currency = useCurrency();
-  const { expenses, bills, budgets, jars, jarMoves } = useMoney();
+  const { expenses, bills, budgets, jars, jarMoves, incomes, incomeReceipts, darts } = useMoney();
   const payBill = useMoney((s) => s.payBill);
+  const receiveIncome = useMoney((s) => s.receiveIncome);
+  const removeReceipt = useMoney((s) => s.removeReceipt);
+  const payDart = useMoney((s) => s.payDart);
   const removeExpense = useMoney((s) => s.removeExpense);
   const [now] = useState(() => Date.now());
   const thisMonth = monthKey(now);
   const [month, setMonth] = useState(thisMonth);
-  const [paying, setPaying] = useState<Bill | null>(null);
+  const [paying, setPaying] = useState<BillStatus | null>(null);
+  const [receiving, setReceiving] = useState<IncomeStatus | null>(null);
+  const [payingDart, setPayingDart] = useState<DartStatus | null>(null);
 
   const totals = useMemo(() => monthTotals(expenses, month), [expenses, month]);
   const history = useMemo(() => lastMonths(expenses, 6, thisMonth), [expenses, thisMonth]);
@@ -50,6 +55,11 @@ export default function Wallet() {
   const statuses: BillStatus[] = bills.filter((b) => b.active).map((b) => billStatus(b, expenses, now));
   const prev = monthTotals(expenses, shiftMonth(month, -1)).total;
   const delta = prev ? (totals.total - prev) / prev : null;
+  const income = useMemo(() => monthIncome(incomes, incomeReceipts, month), [incomes, incomeReceipts, month]);
+  const incomeBase = month === thisMonth ? Math.max(income.received, income.expected) : income.received;
+  const leftThisMonth = incomeBase - totals.total;
+  const incomeRows: IncomeStatus[] = incomes.filter((i) => i.active).map((i) => incomeStatus(i, incomeReceipts, now));
+  const dartRows: DartStatus[] = darts.filter((d) => d.active).map((d) => dartStatus(d, expenses));
 
 
   return (
@@ -77,6 +87,34 @@ export default function Wallet() {
               {t('wallet.soukShare', { amount: formatMoney(totals.souk, currency), n: tripsThisMonth })}
               {delta !== null ? ` · ${delta >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(delta) * 100)}% ${t('wallet.vsLast')}` : ''}
             </T>
+            {(incomes.length > 0 || income.received > 0) && (
+              <View style={{ flexDirection: 'row', marginTop: 14, gap: 10 }}>
+                <View style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: c.owedSoft }}>
+                  <T v="caption" color={c.owedStrong}>
+                    {t('income.thisMonth')}
+                  </T>
+                  <T v="money" color={c.owedStrong} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatMoney(income.received, currency)}
+                  </T>
+                  {month === thisMonth && income.expected > income.received && (
+                    <T v="caption" color={c.owedStrong} style={{ opacity: 0.8 }}>
+                      {t('income.ofExpected', { amount: formatMoney(income.expected, currency) })}
+                    </T>
+                  )}
+                </View>
+                <View style={{ flex: 1, padding: 12, borderRadius: radius.md, backgroundColor: leftThisMonth < 0 ? c.oweSoft : c.primarySoft }}>
+                  <T v="caption" color={leftThisMonth < 0 ? c.oweStrong : c.primary}>
+                    {t('income.left')}
+                  </T>
+                  <T v="money" color={leftThisMonth < 0 ? c.oweStrong : c.primary} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatMoney(leftThisMonth, currency)}
+                  </T>
+                  <T v="caption" color={leftThisMonth < 0 ? c.oweStrong : c.primary} style={{ opacity: 0.8 }}>
+                    {t('income.leftHint')}
+                  </T>
+                </View>
+              </View>
+            )}
             {overall && (
               <View style={{ marginTop: 14 }}>
                 <ProgressBar value={overall.ratio} color={overall.state === 'over' ? c.owe : overall.state === 'near' ? c.amber : c.owed} height={8} />
@@ -144,6 +182,73 @@ export default function Wallet() {
           </Card>
         )}
 
+        {/* Income */}
+        <SectionHeader title={t('income.title')} action={t('common.addShort')} onAction={() => router.push('/income')} />
+        {incomeRows.length === 0 ? (
+          <PressableScale onPress={() => router.push('/income')}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="cash-outline" size={20} color={c.owed} />
+              <T muted style={{ marginStart: 10, flex: 1 }}>
+                {t('income.empty')}
+              </T>
+            </Card>
+          </PressableScale>
+        ) : (
+          <Card padded={false}>
+            {incomeRows.map((s, i) => {
+              const got = !!s.receipt;
+              const label = got
+                ? t('income.receivedOn', { date: formatDate(s.receipt!.date), amount: formatMoney(s.receipt!.amount, currency) })
+                : s.dueThisMonth
+                  ? t('income.expectedOn', { date: formatDate(s.expectedDate) })
+                  : t('income.nextIn', { month: formatMonth(s.period) });
+              return (
+                <PressableScale
+                  key={s.income.id}
+                  onPress={() => router.push({ pathname: '/income', params: { id: s.income.id } })}
+                  style={{ flexDirection: 'row', alignItems: 'center', padding: 14, borderTopWidth: i ? 0.5 : 0, borderTopColor: c.border }}
+                >
+                  <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: c.owedSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={s.income.everyMonths > 1 ? 'gift-outline' : 'briefcase-outline'} size={17} color={c.owed} />
+                  </View>
+                  <View style={{ flex: 1, marginStart: 12 }}>
+                    <T v="label">
+                      {s.income.name}{' '}
+                      <T v="caption" muted>
+                        {s.income.everyMonths > 1 ? t('repeat.everyN', { n: s.income.everyMonths }) : t('repeat.monthly')}
+                      </T>
+                    </T>
+                    <T v="caption" color={got ? c.owed : c.textMuted} style={{ fontWeight: '600' }}>
+                      {label}
+                    </T>
+                  </View>
+                  {got ? (
+                    <PressableScale
+                      onPress={() =>
+                        Alert.alert(t('income.undoTitle'), s.income.name, [
+                          { text: t('common.cancel'), style: 'cancel' },
+                          { text: t('common.undo'), style: 'destructive', onPress: () => removeReceipt(s.receipt!.id) },
+                        ])
+                      }
+                    >
+                      <Ionicons name="checkmark-circle" size={28} color={c.owed} />
+                    </PressableScale>
+                  ) : (
+                    <PressableScale
+                      onPress={() => setReceiving(s)}
+                      style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: c.owed, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <T v="caption" color="#fff" style={{ fontWeight: '700' }}>
+                        {t('income.receive')}
+                      </T>
+                    </PressableScale>
+                  )}
+                </PressableScale>
+              );
+            })}
+          </Card>
+        )}
+
         {/* Bills */}
         <SectionHeader title={t('bills.title')} action={t('common.addShort')} onAction={() => router.push('/bill')} />
         {statuses.length === 0 ? (
@@ -191,7 +296,7 @@ export default function Wallet() {
                       <Ionicons name="checkmark-circle" size={28} color={c.owed} />
                     </PressableScale>
                   ) : (
-                    <PressableScale onPress={() => setPaying(s.bill)} style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
+                    <PressableScale onPress={() => setPaying(s)} style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}>
                       <T v="caption" color={c.onPrimary} style={{ fontWeight: '700' }}>
                         {t('bills.pay')}
                       </T>
@@ -201,6 +306,64 @@ export default function Wallet() {
               );
             })}
           </Card>
+        )}
+
+        {/* Dart */}
+        <SectionHeader title={t('dart.title')} action={t('common.addShort')} onAction={() => router.push('/dart')} />
+        {dartRows.length === 0 ? (
+          <PressableScale onPress={() => router.push('/dart')}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Ionicons name="sync-circle-outline" size={20} color={c.owe} />
+              <T muted style={{ marginStart: 10, flex: 1 }}>
+                {t('dart.empty')}
+              </T>
+            </Card>
+          </PressableScale>
+        ) : (
+          dartRows.map((s) => {
+            const total = Math.max(1, s.dart.members - 1);
+            const done = Math.min(total, total - s.left);
+            return (
+              <PressableScale key={s.dart.id} onPress={() => router.push({ pathname: '/dart', params: { id: s.dart.id } })}>
+                <Card style={{ marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c.oweSoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="sync" size={19} color={c.owe} />
+                    </View>
+                    <View style={{ flex: 1, marginStart: 12 }}>
+                      <T v="label">{s.dart.name}</T>
+                      <T v="caption" muted>
+                        {s.dart.received ? t('dart.payoutGot', { amount: formatMoney(s.dart.payout, currency) }) : t('dart.payoutComing', { amount: formatMoney(s.dart.payout, currency) })}
+                      </T>
+                    </View>
+                    {!s.done && (
+                      <PressableScale
+                        onPress={() => setPayingDart(s)}
+                        style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <T v="caption" color={c.onPrimary} style={{ fontWeight: '700' }}>
+                          {t('bills.pay')}
+                        </T>
+                      </PressableScale>
+                    )}
+                  </View>
+                  <View style={{ marginTop: 12 }}>
+                    <ProgressBar value={done / total} color={c.owe} />
+                  </View>
+                  <T v="caption" color={s.done ? c.owed : c.textMuted} style={{ marginTop: 8, fontWeight: '600' }}>
+                    {s.done
+                      ? t('dart.done')
+                      : t('dart.status', {
+                          amount: formatMoney(s.dart.contribution, currency),
+                          date: formatDate(s.nextDue!),
+                          n: s.left,
+                          end: formatMonth(monthKey(s.endDate)),
+                        })}
+                  </T>
+                </Card>
+              </PressableScale>
+            );
+          })
         )}
 
         {/* Savings jars */}
@@ -304,18 +467,51 @@ export default function Wallet() {
       {paying && (
         <AmountSheet
           visible
-          title={t('bills.payTitle', { name: paying.name })}
-          subtitle={formatMonth(thisMonth)}
-          initial={paying.amount || undefined}
+          title={t('bills.payTitle', { name: paying.bill.name })}
+          subtitle={formatMonth(paying.period)}
+          initial={paying.bill.amount || undefined}
           confirmLabel={t('bills.markPaid')}
           accent={c.owed}
           onConfirm={(amt) => {
-            const crossed = payBill(paying, amt, thisMonth);
+            const crossed = payBill(paying.bill, amt, paying.period);
             setPaying(null);
             haptic.success();
             budgetWarning(crossed, t, currency);
           }}
           onClose={() => setPaying(null)}
+        />
+      )}
+      {receiving && (
+        <AmountSheet
+          visible
+          title={t('income.receiveTitle', { name: receiving.income.name })}
+          subtitle={formatMonth(receiving.period)}
+          initial={receiving.income.amount}
+          confirmLabel={t('income.markReceived')}
+          accent={c.owed}
+          onConfirm={(amt) => {
+            receiveIncome(receiving.income, amt, receiving.period);
+            setReceiving(null);
+            haptic.success();
+          }}
+          onClose={() => setReceiving(null)}
+        />
+      )}
+      {payingDart && (
+        <AmountSheet
+          visible
+          title={t('dart.payTitle', { name: payingDart.dart.name })}
+          subtitle={t('dart.leftAfter', { n: Math.max(0, payingDart.left - 1) })}
+          initial={payingDart.dart.contribution}
+          confirmLabel={t('bills.markPaid')}
+          accent={c.owe}
+          onConfirm={(amt) => {
+            const crossed = payDart(payingDart.dart, amt);
+            setPayingDart(null);
+            haptic.success();
+            budgetWarning(crossed, t, currency);
+          }}
+          onClose={() => setPayingDart(null)}
         />
       )}
     </View>

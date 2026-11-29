@@ -60,6 +60,8 @@ export default function RootLayout() {
             <Stack.Screen name="bill" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('bills.title') }} />
             <Stack.Screen name="budgets" options={{ title: t('budget.title') }} />
             <Stack.Screen name="jar/[id]" options={{ title: '' }} />
+            <Stack.Screen name="income" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('income.title') }} />
+            <Stack.Screen name="dart" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('dart.title') }} />
             <Stack.Screen name="jar-form" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('jars.new') }} />
           </Stack>
           </LockGate>

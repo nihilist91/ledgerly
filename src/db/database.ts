@@ -93,6 +93,43 @@ const MIGRATIONS: string[] = [
     date INTEGER NOT NULL
   );
   `,
+  // v3 — income, Dart (rotating savings circle), bills repeating every N months
+  `
+  ALTER TABLE bills ADD COLUMN every_months INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE bills ADD COLUMN anchor_month TEXT;
+  ALTER TABLE expenses ADD COLUMN dart_id TEXT;
+  CREATE TABLE IF NOT EXISTS incomes (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    every_months INTEGER NOT NULL DEFAULT 1,
+    day INTEGER NOT NULL,
+    anchor_month TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS income_receipts (
+    id TEXT PRIMARY KEY NOT NULL,
+    income_id TEXT NOT NULL REFERENCES incomes(id) ON DELETE CASCADE,
+    period TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    date INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS darts (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    contribution INTEGER NOT NULL,
+    every_months INTEGER NOT NULL DEFAULT 1,
+    members INTEGER NOT NULL,
+    payout INTEGER NOT NULL,
+    received INTEGER NOT NULL DEFAULT 0,
+    payout_date INTEGER,
+    first_due INTEGER NOT NULL,
+    payments_at_setup INTEGER NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate() {

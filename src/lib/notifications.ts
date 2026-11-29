@@ -6,8 +6,8 @@ import { firstName } from './format';
 import { DAY, startOfDay } from './ledger';
 import { formatMoney } from './money';
 import type { LoanView, Person, Settings } from './types';
-import { billDueDate, monthKey, shiftMonth } from './wallet';
-import type { Bill, Expense } from './walletTypes';
+import { billDueDate, dartStatus, isDueMonth, monthKey, shiftMonth } from './wallet';
+import type { Bill, Dart, Expense } from './walletTypes';
 
 const CHANNEL_ID = 'due-dates';
 /** Android caps pending alarms per app; stay well below it. */
@@ -70,6 +70,7 @@ export function planNotifications(
   now = Date.now(),
   bills: Bill[] = [],
   expenses: Expense[] = [],
+  darts: Dart[] = [],
 ): Planned[] {
   const out: Planned[] = [];
   for (const l of loans) {
@@ -112,13 +113,24 @@ export function planNotifications(
   // Bills: 2 days before and on the due day, for this month and next, unless already paid.
   for (const b of bills) {
     if (!b.active) continue;
-    for (const period of [monthKey(now), shiftMonth(monthKey(now), 1)]) {
+    const months = [0, 1, 2, 3].map((i) => shiftMonth(monthKey(now), i)).filter((k) => isDueMonth(b.everyMonths ?? 1, b.anchorMonth ?? null, k)).slice(0, 2);
+    for (const period of months) {
       if (expenses.some((e) => e.billId === b.id && e.period === period)) continue;
       const due = billDueDate(b, period);
       const amt = b.amount ? ' · ' + formatMoney(b.amount, settings.currency) : '';
       out.push({ at: at(due - 2 * DAY, settings.notifyHour), title: '🧾 ' + t('notif.billSoonTitle', { name: b.name }) + amt, body: t('notif.billBody'), url: '/wallet' });
       out.push({ at: at(due, settings.notifyHour), title: '🧾 ' + t('notif.billTodayTitle', { name: b.name }) + amt, body: t('notif.billBody'), url: '/wallet' });
     }
+  }
+  // Dart: 3 days before and on the day of the next contribution.
+  for (const d of darts) {
+    if (!d.active) continue;
+    const st = dartStatus(d, expenses);
+    if (!st.nextDue) continue;
+    const amt = formatMoney(d.contribution, settings.currency);
+    const left = t('notif.dartLeft', { n: st.left });
+    out.push({ at: at(st.nextDue - 3 * DAY, settings.notifyHour), title: '🔄 ' + t('notif.dartSoonTitle', { name: d.name, amount: amt }), body: left, url: '/wallet' });
+    out.push({ at: at(st.nextDue, settings.notifyHour), title: '🔄 ' + t('notif.dartTodayTitle', { name: d.name, amount: amt }), body: left, url: '/wallet' });
   }
   return out
     .filter((n) => n.at > now + 60_000)
@@ -129,13 +141,20 @@ export function planNotifications(
 let queue: Promise<void> = Promise.resolve();
 
 /** Rebuilds the whole schedule from current data. Serialised so overlapping calls can't interleave. */
-export function syncNotifications(loans: LoanView[], people: Map<string, Person>, settings: Settings, bills: Bill[] = [], expenses: Expense[] = []) {
+export function syncNotifications(
+  loans: LoanView[],
+  people: Map<string, Person>,
+  settings: Settings,
+  bills: Bill[] = [],
+  expenses: Expense[] = [],
+  darts: Dart[] = [],
+) {
   queue = queue
     .then(async () => {
       await Notifications.cancelAllScheduledNotificationsAsync();
       if (!settings.notifications || !(await hasNotificationPermission())) return;
       await ensureChannel();
-      for (const n of planNotifications(loans, people, settings, Date.now(), bills, expenses)) {
+      for (const n of planNotifications(loans, people, settings, Date.now(), bills, expenses, darts)) {
         await Notifications.scheduleNotificationAsync({
           content: { title: n.title, body: n.body, data: { url: n.url } },
           trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: CHANNEL_ID },

@@ -1,5 +1,5 @@
 import { db } from './database';
-import type { Bill, Budgets, Category, Expense, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
+import type { Bill, Budgets, Category, Dart, Expense, Income, IncomeReceipt, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
 
 type Row = Record<string, unknown>;
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -14,6 +14,7 @@ const toExpense = (r: Row): Expense => ({
   tripId: s(r.trip_id),
   billId: s(r.bill_id),
   period: s(r.period),
+  dartId: s(r.dart_id),
   qty: s(r.qty),
   note: s(r.note),
   createdAt: Number(r.created_at),
@@ -28,6 +29,33 @@ const toBill = (r: Row): Bill => ({
   category: r.category as Category,
   active: !!r.active,
   createdAt: Number(r.created_at),
+  everyMonths: Number(r.every_months ?? 1) || 1,
+  anchorMonth: s(r.anchor_month),
+});
+const toIncome = (r: Row): Income => ({
+  id: String(r.id),
+  name: String(r.name),
+  amount: Number(r.amount),
+  everyMonths: Number(r.every_months) || 1,
+  day: Number(r.day),
+  anchorMonth: s(r.anchor_month),
+  active: !!r.active,
+  createdAt: Number(r.created_at),
+});
+const toReceipt = (r: Row): IncomeReceipt => ({ id: String(r.id), incomeId: String(r.income_id), period: String(r.period), amount: Number(r.amount), date: Number(r.date) });
+const toDart = (r: Row): Dart => ({
+  id: String(r.id),
+  name: String(r.name),
+  contribution: Number(r.contribution),
+  everyMonths: Number(r.every_months) || 1,
+  members: Number(r.members),
+  payout: Number(r.payout),
+  received: !!r.received,
+  payoutDate: n(r.payout_date),
+  firstDue: Number(r.first_due),
+  paymentsAtSetup: Number(r.payments_at_setup),
+  active: !!r.active,
+  createdAt: Number(r.created_at),
 });
 const toJar = (r: Row): Jar => ({ id: String(r.id), name: String(r.name), target: Number(r.target), color: String(r.color), createdAt: Number(r.created_at) });
 const toMove = (r: Row): JarMove => ({ id: String(r.id), jarId: String(r.jar_id), amount: Number(r.amount), note: s(r.note), date: Number(r.date) });
@@ -40,6 +68,9 @@ export interface MoneyData {
   budgets: Budgets;
   jars: Jar[];
   jarMoves: JarMove[];
+  incomes: Income[];
+  incomeReceipts: IncomeReceipt[];
+  darts: Dart[];
 }
 
 export function loadMoney(): MoneyData {
@@ -53,14 +84,17 @@ export function loadMoney(): MoneyData {
     budgets,
     jars: db.getAllSync<Row>('SELECT * FROM jars ORDER BY created_at ASC').map(toJar),
     jarMoves: db.getAllSync<Row>('SELECT * FROM jar_moves ORDER BY date DESC').map(toMove),
+    incomes: db.getAllSync<Row>('SELECT * FROM incomes ORDER BY day ASC').map(toIncome),
+    incomeReceipts: db.getAllSync<Row>('SELECT * FROM income_receipts ORDER BY date DESC').map(toReceipt),
+    darts: db.getAllSync<Row>('SELECT * FROM darts ORDER BY created_at ASC').map(toDart),
   };
 }
 
 // ---------- expenses ----------
 export function insertExpense(e: Expense) {
   db.runSync(
-    `INSERT OR REPLACE INTO expenses (id, name, amount, category, date, trip_id, bill_id, period, qty, note, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR REPLACE INTO expenses (id, name, amount, category, date, trip_id, bill_id, period, dart_id, qty, note, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     e.id,
     e.name,
     e.amount,
@@ -69,6 +103,7 @@ export function insertExpense(e: Expense) {
     e.tripId,
     e.billId,
     e.period,
+    e.dartId ?? null,
     e.qty,
     e.note,
     e.createdAt,
@@ -96,7 +131,7 @@ export const clearDoneItems = () => db.runSync('DELETE FROM shopping_items WHERE
 // ---------- bills ----------
 export function upsertBill(b: Bill) {
   db.runSync(
-    'INSERT OR REPLACE INTO bills (id, name, amount, due_day, category, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT OR REPLACE INTO bills (id, name, amount, due_day, category, active, created_at, every_months, anchor_month) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     b.id,
     b.name,
     b.amount,
@@ -104,9 +139,56 @@ export function upsertBill(b: Bill) {
     b.category,
     b.active ? 1 : 0,
     b.createdAt,
+    b.everyMonths ?? 1,
+    b.anchorMonth ?? null,
   );
 }
 export const deleteBill = (id: string) => db.runSync('DELETE FROM bills WHERE id = ?', id);
+
+// ---------- income ----------
+export function upsertIncome(i: Income) {
+  db.runSync(
+    'INSERT OR REPLACE INTO incomes (id, name, amount, every_months, day, anchor_month, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    i.id,
+    i.name,
+    i.amount,
+    i.everyMonths,
+    i.day,
+    i.anchorMonth,
+    i.active ? 1 : 0,
+    i.createdAt,
+  );
+}
+export const deleteIncome = (id: string) => db.runSync('DELETE FROM incomes WHERE id = ?', id);
+export function insertReceipt(r: IncomeReceipt) {
+  db.runSync('INSERT OR REPLACE INTO income_receipts (id, income_id, period, amount, date) VALUES (?, ?, ?, ?, ?)', r.id, r.incomeId, r.period, r.amount, r.date);
+}
+export const deleteReceipt = (id: string) => db.runSync('DELETE FROM income_receipts WHERE id = ?', id);
+
+// ---------- darts ----------
+export function upsertDart(d: Dart) {
+  db.runSync(
+    `INSERT OR REPLACE INTO darts (id, name, contribution, every_months, members, payout, received, payout_date, first_due, payments_at_setup, active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    d.id,
+    d.name,
+    d.contribution,
+    d.everyMonths,
+    d.members,
+    d.payout,
+    d.received ? 1 : 0,
+    d.payoutDate,
+    d.firstDue,
+    d.paymentsAtSetup,
+    d.active ? 1 : 0,
+    d.createdAt,
+  );
+}
+export const deleteDart = (id: string) =>
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE expenses SET dart_id = NULL WHERE dart_id = ?', id);
+    db.runSync('DELETE FROM darts WHERE id = ?', id);
+  });
 
 // ---------- budgets ----------
 export function setBudget(key: string, amount: number) {
@@ -135,8 +217,13 @@ export function importMoney(data: Partial<MoneyData>, mode: 'replace' | 'merge')
   Object.entries(data.budgets ?? {}).forEach(([k, v]) => setBudget(k, v));
   data.jars?.forEach(upsertJar);
   data.jarMoves?.forEach(insertMove);
+  data.incomes?.forEach(upsertIncome);
+  data.incomeReceipts?.forEach(insertReceipt);
+  data.darts?.forEach(upsertDart);
 }
 
 export function wipeMoney() {
-  db.execSync('DELETE FROM expenses; DELETE FROM trips; DELETE FROM shopping_items; DELETE FROM bills; DELETE FROM budgets; DELETE FROM jar_moves; DELETE FROM jars;');
+  db.execSync(
+    'DELETE FROM expenses; DELETE FROM trips; DELETE FROM shopping_items; DELETE FROM bills; DELETE FROM budgets; DELETE FROM jar_moves; DELETE FROM jars; DELETE FROM income_receipts; DELETE FROM incomes; DELETE FROM darts;',
+  );
 }
