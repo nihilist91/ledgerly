@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,6 +43,17 @@ export default function Wallet() {
   const [paying, setPaying] = useState<BillStatus | null>(null);
   const [receiving, setReceiving] = useState<IncomeStatus | null>(null);
   const [payingDart, setPayingDart] = useState<DartStatus | null>(null);
+  // Opened from a bill notification's "Paid" button for a bill without a fixed amount.
+  const { pay } = useLocalSearchParams<{ pay?: string }>();
+  useEffect(() => {
+    if (!pay) return;
+    const bill = bills.find((b) => b.id === pay);
+    const timer = setTimeout(() => {
+      if (bill) setPaying(billStatus(bill, expenses, Date.now()));
+      router.setParams({ pay: undefined });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [pay, bills, expenses]);
 
   const totals = useMemo(() => monthTotals(expenses, month), [expenses, month]);
   const history = useMemo(() => lastMonths(expenses, 6, thisMonth), [expenses, thisMonth]);

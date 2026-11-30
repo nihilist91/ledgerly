@@ -31,6 +31,11 @@ All data lives on the phone in SQLite. No account, no server, no analytics.
 | Income | Salary (monthly) and prime (every 2 months, or any interval). Mark each one received; Wallet shows **income − spending = left this month** |
 | Dart (tontine) | Contribution, members, payout, whether you already got your turn, payments left, next date and end month, with a reminder 3 days before and on the day. Payments go to the *Debts & Dart* category |
 | Repeating bills | Bills can repeat monthly or every 2, 3, 6 or 12 months |
+| Notes & to-dos | Notes tab: notes, checklists, tags (Personal / Work / Study / Money), pin to Home, reminders with date & time, quick to-do entry, search. Saves automatically |
+| Monthly recap | On the 1st: a notification with income / spent / left. The Recap screen shows where the money went, comparison with last month, souk, debts, savings, and a share button |
+| Actions in notifications | Bill and Dart reminders have a **✓ Paid** button (bills without a fixed amount open the pay sheet). Note reminders have **✓ Done** |
+| Auto-backup to Telegram | Settings → bot token + chat ID → daily or weekly. A full JSON backup is sent when the app opens and a backup is due. The token is never written into backup files |
+| Home-screen widget | Android widget (4×3, resizable): left this month, next payment, shopping list; taps open Wallet, Souk or a new expense |
 | Backup | Export a JSON backup (full restore, merge or replace) and CSV (opens in Excel/Sheets) through the Android share sheet |
 | UI | Light / Dark / System theme, mint = owed to me, coral = I owe, amber = partial/due soon. Haptics (can be turned off), Reanimated spring & entrance animations |
 

@@ -1,6 +1,8 @@
 import * as Crypto from 'expo-crypto';
 import { db } from './database';
+import type { Note } from '@/lib/noteTypes';
 import { importMoney, loadMoney, wipeMoney, type MoneyData } from './money';
+import { listNotes, upsertNote, wipeNotes } from './notes';
 import type { Direction, Entry, EntryKind, Person, Settings } from '@/lib/types';
 import { DEFAULT_SETTINGS } from '@/lib/types';
 
@@ -155,10 +157,13 @@ export interface BackupFile {
   entries: Entry[];
   /** v2+: souk trips, shopping list, expenses, bills, budgets, savings */
   money?: MoneyData;
+  /** v1.4+: notes & to-dos */
+  notes?: Note[];
 }
 
 export function exportAll(): BackupFile {
-  return { app: 'ledgerly', version: 2, exportedAt: Date.now(), settings: loadSettings(), people: listPeople(), entries: listEntries(), money: loadMoney() };
+  // The Telegram token is a secret: never put it inside a backup file.
+  return { app: 'ledgerly', version: 2, exportedAt: Date.now(), settings: { ...loadSettings(), backupToken: '' }, people: listPeople(), entries: listEntries(), money: loadMoney(), notes: listNotes() };
 }
 
 export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
@@ -200,8 +205,11 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
     }
     if (data.money) importMoney(data.money, mode);
     else if (mode === 'replace') wipeMoney();
+    if (mode === 'replace') wipeNotes();
+    data.notes?.forEach(upsertNote);
     if (mode === 'replace' && data.settings) {
       for (const [k, v] of Object.entries(data.settings)) {
+        if (k === 'backupToken' || k === 'lastBackupAt') continue; // keep this phone's own backup setup
         db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', k, JSON.stringify(v));
       }
     }
@@ -210,5 +218,6 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
 
 export function wipeAll() {
   wipeMoney();
+  wipeNotes();
   db.execSync('DELETE FROM entries; DELETE FROM people;');
 }

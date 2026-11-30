@@ -12,7 +12,7 @@ const TABS: { name: string; title: TKey; icon: IconName; iconActive: IconName }[
   { name: 'people', title: 'tabs.people', icon: 'people-outline', iconActive: 'people' },
   { name: 'souk', title: 'tabs.souk', icon: 'basket-outline', iconActive: 'basket' },
   { name: 'wallet', title: 'tabs.wallet', icon: 'wallet-outline', iconActive: 'wallet' },
-  { name: 'settings', title: 'tabs.settings', icon: 'settings-outline', iconActive: 'settings' },
+  { name: 'notes', title: 'tabs.notes', icon: 'document-text-outline', iconActive: 'document-text' },
 ];
 
 export default function TabsLayout() {

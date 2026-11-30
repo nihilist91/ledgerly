@@ -1,15 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { reloadAppAsync } from 'expo';
 import Constants from 'expo-constants';
+import { Stack } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Switch, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card, Chip, PressableScale, SectionHeader, Segmented, T, type IconName } from '@/components/ui';
+import { Button, Card, Chip, PressableScale, SectionHeader, Segmented, T, type IconName } from '@/components/ui';
 import * as repo from '@/db/repo';
 import { applyDirection, isRTL } from '@/i18n/core';
 import { useT } from '@/i18n/useT';
 import { authenticate, lockAvailability } from '@/lib/appLock';
 import { exportCsv, exportExpensesCsv, exportJson, pickBackup } from '@/lib/backup';
+import { formatDate, formatTime } from '@/lib/format';
+import { sendBackupToTelegram } from '@/lib/telegramBackup';
 import { haptic } from '@/lib/haptics';
 import { CURRENCIES } from '@/lib/money';
 import { requestNotificationPermission } from '@/lib/notifications';
@@ -69,6 +72,22 @@ export default function SettingsScreen() {
   const expenseCount = useMoney((s) => s.expenses.length);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(settings.userName);
+  const [tgToken, setTgToken] = useState(settings.backupToken);
+  const [tgChat, setTgChat] = useState(settings.backupChatId);
+
+  const sendTelegramNow = () =>
+    run(async () => {
+      setSetting('backupToken', tgToken.trim());
+      setSetting('backupChatId', tgChat.trim());
+      const r = await sendBackupToTelegram(tgToken, tgChat);
+      if (r.ok) {
+        setSetting('lastBackupAt', Date.now());
+        haptic.success();
+        Alert.alert('✓', t('tgbackup.sent'));
+      } else {
+        Alert.alert(t('tgbackup.failed'), r.error ?? '');
+      }
+    });
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -171,8 +190,8 @@ export default function SettingsScreen() {
   const divider = <View style={{ height: 0.5, backgroundColor: c.border, marginStart: 60 }} />;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
-      <T v="title">{t('tabs.settings')}</T>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 60 }} keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: t('tabs.settings') }} />
 
       <SectionHeader title={t('settings.language')} />
       <Card>
@@ -276,6 +295,53 @@ export default function SettingsScreen() {
         <Row icon="cloud-upload-outline" title={t('settings.restore')} sub={t('settings.restoreSub')} onPress={restore} />
       </Card>
       {busy && <ActivityIndicator color={c.primary} style={{ marginTop: 12 }} />}
+
+      <SectionHeader title={t('tgbackup.title')} />
+      <Card>
+        <T v="caption" muted style={{ marginBottom: 10, lineHeight: 18 }}>
+          {t('tgbackup.intro')}
+        </T>
+        <TextInput
+          value={tgToken}
+          onChangeText={setTgToken}
+          onEndEditing={() => setSetting('backupToken', tgToken.trim())}
+          placeholder={t('tgbackup.token')}
+          placeholderTextColor={c.textFaint}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.md, paddingHorizontal: 12, height: 46, color: c.text, fontSize: 15 }}
+        />
+        <TextInput
+          value={tgChat}
+          onChangeText={setTgChat}
+          onEndEditing={() => setSetting('backupChatId', tgChat.trim())}
+          placeholder={t('tgbackup.chatId')}
+          placeholderTextColor={c.textFaint}
+          keyboardType="number-pad"
+          style={{ backgroundColor: c.surfaceAlt, borderRadius: radius.md, paddingHorizontal: 12, height: 46, color: c.text, fontSize: 15, marginTop: 8 }}
+        />
+        <T v="caption" muted style={{ marginTop: 14, marginBottom: 6 }}>
+          {t('tgbackup.every')}
+        </T>
+        <Segmented<'off' | 'daily' | 'weekly'>
+          value={settings.backupEvery}
+          onChange={(v) => {
+            setSetting('backupToken', tgToken.trim());
+            setSetting('backupChatId', tgChat.trim());
+            setSetting('backupEvery', v);
+          }}
+          options={[
+            { value: 'off', label: t('tgbackup.off') },
+            { value: 'daily', label: t('tgbackup.daily') },
+            { value: 'weekly', label: t('tgbackup.weekly') },
+          ]}
+        />
+        <T v="caption" faint style={{ marginTop: 10 }}>
+          {settings.lastBackupAt ? t('tgbackup.last', { date: `${formatDate(settings.lastBackupAt)} ${formatTime(settings.lastBackupAt)}` }) : t('tgbackup.never')}
+        </T>
+        <Button title={t('tgbackup.sendNow')} icon="paper-plane-outline" kind="soft" onPress={sendTelegramNow} disabled={!tgToken.trim() || !tgChat.trim() || busy} style={{ marginTop: 12 }} />
+      </Card>
 
       <SectionHeader title={t('settings.privacy')} />
       <Card padded={false}>

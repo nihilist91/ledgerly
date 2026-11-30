@@ -82,6 +82,11 @@ export interface Settings {
   notifyHour: number;
   /** Require biometrics / device PIN to open the app. */
   appLock: boolean;
+  /** Auto-backup to a Telegram bot chat. The token never leaves the phone except to call Telegram. */
+  backupToken: string;
+  backupChatId: string;
+  backupEvery: 'off' | 'daily' | 'weekly';
+  lastBackupAt: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -94,4 +99,8 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: true,
   notifyHour: 9,
   appLock: false,
+  backupToken: '',
+  backupChatId: '',
+  backupEvery: 'off',
+  lastBackupAt: 0,
 };

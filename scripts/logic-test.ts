@@ -164,3 +164,26 @@ import { addMonths, dartStatus, incomeStatus, isDueMonth, monthIncome, nextDueMo
   assert.equal(st.nextDue, null);
   console.log('v1.3 schedules/income/dart OK');
 }
+
+// ---------- v1.4: recap, notes ----------
+import { monthRecap } from '../src/lib/recap';
+import { noteIsEmpty } from '../src/lib/noteTypes';
+{
+  const d = (day: number) => new Date(2026, 11, day, 12).getTime();
+  const e = (id: string, amount: number, category: any, day: number, extra: any = {}) => ({ id, name: id, amount, category, date: d(day), tripId: null, billId: null, period: null, dartId: null, qty: null, note: null, createdAt: d(day), ...extra });
+  const expenses: any[] = [e('souk1', 30000, 'food', 3, { tripId: 't1' }), e('souk2', 20000, 'food', 10, { tripId: 't2' }), e('taxi', 5000, 'transport', 4), e('dart', 500000, 'debt', 30, { dartId: 'd' }), e('srm', 25000, 'bills', 12, { billId: 'b', period: '2026-12' })];
+  const incomes: any[] = [{ id: 's', name: 'Salary', amount: 679895, everyMonths: 1, day: 28, anchorMonth: null, active: true, createdAt: 0 }];
+  const r = monthRecap('2026-12', { expenses, incomes, receipts: [] });
+  assert.equal(r.spent, 580000);
+  assert.equal(r.income, 679895);
+  assert.equal(r.incomeIsEstimate, true);
+  assert.equal(r.top[0].category, 'debt');
+  assert.equal(r.souk, 50000);
+  assert.equal(r.soukTrips, 2);
+  assert.equal(r.billsPaid, 1);
+  assert.equal(r.debtPaid, 500000);
+  assert.equal(r.biggest!.id, 'dart');
+  assert.equal(noteIsEmpty({ title: ' ', body: '', items: [{ id: '1', text: ' ', done: false }] }), true);
+  assert.equal(noteIsEmpty({ title: '', body: '', items: [{ id: '1', text: 'bread', done: false }] }), false);
+  console.log('v1.4 recap/notes OK');
+}

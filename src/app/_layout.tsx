@@ -4,16 +4,20 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AutoBackup } from '@/components/AutoBackup';
 import { LockGate } from '@/components/LockGate';
+import { WidgetSync } from '@/components/WidgetSync';
 import { NotificationSync } from '@/components/NotificationSync';
 import { useT } from '@/i18n/useT';
 import { useLedger } from '@/store/useLedger';
 import { useMoney } from '@/store/useMoney';
+import { useNotes } from '@/store/useNotes';
 import { useTheme } from '@/theme';
 
 // Open + migrate SQLite synchronously before the first frame.
 useLedger.getState().init();
 useMoney.getState().init();
+useNotes.getState().init();
 
 export default function RootLayout() {
   const c = useTheme();
@@ -35,6 +39,8 @@ export default function RootLayout() {
         <ThemeProvider value={navTheme}>
           <StatusBar style={c.dark ? 'light' : 'dark'} />
           <NotificationSync />
+          <AutoBackup />
+          <WidgetSync />
           <LockGate>
           <Stack
             screenOptions={{
@@ -60,6 +66,9 @@ export default function RootLayout() {
             <Stack.Screen name="bill" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('bills.title') }} />
             <Stack.Screen name="budgets" options={{ title: t('budget.title') }} />
             <Stack.Screen name="jar/[id]" options={{ title: '' }} />
+            <Stack.Screen name="settings" options={{ title: t('tabs.settings') }} />
+            <Stack.Screen name="note" options={{ presentation: 'modal', animation: 'slide_from_bottom', headerShown: false }} />
+            <Stack.Screen name="recap" options={{ title: '' }} />
             <Stack.Screen name="income" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('income.title') }} />
             <Stack.Screen name="dart" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('dart.title') }} />
             <Stack.Screen name="jar-form" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('jars.new') }} />

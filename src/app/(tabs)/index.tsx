@@ -9,7 +9,10 @@ import { Fab } from '@/components/Fab';
 import { NetBalanceCard, TotalCard } from '@/components/Summary';
 import { Card, EmptyState, PressableScale, SectionHeader, T } from '@/components/ui';
 import { useT } from '@/i18n/useT';
-import { dueLabel, firstName, relativeDay } from '@/lib/format';
+import { HomeNotes } from '@/components/HomeNotes';
+import { isRTL } from '@/i18n/core';
+import { dueLabel, firstName, formatMonth, relativeDay } from '@/lib/format';
+import { monthKey, shiftMonth } from '@/lib/wallet';
 import { DAY } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
 import { useCurrency, useLedger, useSnapshot } from '@/store/useLedger';
@@ -66,8 +69,8 @@ export default function Dashboard() {
                 {t('split.short')}
               </T>
             </PressableScale>
-            <PressableScale accessibilityLabel={t('people.add')} onPress={() => router.push('/contact-form')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="person-add-outline" size={20} color={c.text} />
+            <PressableScale accessibilityLabel={t('tabs.settings')} onPress={() => router.push('/settings')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="settings-outline" size={20} color={c.text} />
             </PressableScale>
           </View>
         </View>
@@ -78,6 +81,21 @@ export default function Dashboard() {
           <TotalCard kind="owed" amount={totals.owedToMe} currency={currency} people={owedPeople} delay={80} />
           <TotalCard kind="owe" amount={totals.iOwe} currency={currency} people={owePeople} delay={140} />
         </View>
+
+        {new Date(now).getDate() <= 7 && (
+          <PressableScale
+            onPress={() => router.push({ pathname: '/recap', params: { month: shiftMonth(monthKey(now), -1) } })}
+            style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: radius.lg, backgroundColor: c.primarySoft }}
+          >
+            <Ionicons name="stats-chart" size={20} color={c.primary} />
+            <T v="label" color={c.primary} style={{ flex: 1, marginStart: 10 }}>
+              {t('recap.ready', { month: formatMonth(shiftMonth(monthKey(now), -1)) })}
+            </T>
+            <Ionicons name={isRTL() ? 'chevron-back' : 'chevron-forward'} size={18} color={c.primary} />
+          </PressableScale>
+        )}
+
+        <HomeNotes />
 
         {people.length === 0 && (
           <EmptyState
