@@ -122,7 +122,7 @@ export default function SettingsScreen() {
     run(async () => {
       const data = await pickBackup();
       if (!data) return;
-      Alert.alert(t('backup.restoreTitle'), t('backup.restoreBody', { p: data.people.length, e: data.entries.length, x: data.money?.expenses.length ?? 0 }), [
+      Alert.alert(t('backup.restoreTitle'), t('backup.restoreBody', { p: data.people.length, e: data.entries.length, x: data.money?.expenses?.length ?? 0 }), [
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('backup.merge'),
