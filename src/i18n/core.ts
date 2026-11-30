@@ -1,4 +1,3 @@
-import { I18nManager } from 'react-native';
 import type { Lang } from '@/lib/types';
 import { ar } from './ar';
 import { en, type TKey } from './en';
@@ -23,12 +22,17 @@ export function t(key: TKey, params?: TParams): string {
   return s;
 }
 
-export const isRTL = () => I18nManager.isRTL;
+// Loaded lazily so the pure logic (and its tests) don't depend on React Native.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const rn = () => require('react-native') as typeof import('react-native');
+
+export const isRTL = () => rn().I18nManager.isRTL;
 export const wantsRTL = (l: Lang) => l === 'ar';
 
 /** Schedules the layout direction for the next app start. Returns true if a reload is needed. */
 export function applyDirection(l: Lang): boolean {
   const rtl = wantsRTL(l);
+  const { I18nManager } = rn();
   if (I18nManager.isRTL === rtl) return false;
   I18nManager.allowRTL(rtl);
   I18nManager.forceRTL(rtl);

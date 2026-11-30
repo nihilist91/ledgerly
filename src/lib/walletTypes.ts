@@ -29,6 +29,7 @@ export interface Expense {
   billId: string | null;
   period: string | null; // 'YYYY-MM' for bill payments
   dartId: string | null; // set when this expense is a Dart contribution
+  accountId?: string | null; // account it was paid from
   qty: string | null; // "2 kg", "3", "1 L"
   note: string | null;
   createdAt: number;
@@ -41,6 +42,7 @@ export interface Trip {
   cashStart: number | null;
   cashEnd: number | null;
   note: string | null;
+  accountId?: string | null; // where the trip's spending comes from (usually Cash)
 }
 
 export interface ShoppingItem {
@@ -83,6 +85,35 @@ export interface IncomeReceipt {
   period: string; // 'YYYY-MM'
   amount: number;
   date: number;
+  accountId?: string | null; // account it arrived in
+}
+
+export const ACCOUNT_KINDS = ['bank', 'savings', 'cash', 'other'] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
+export const ACCOUNT_ICON: Record<AccountKind, string> = { bank: 'business-outline', savings: 'shield-checkmark-outline', cash: 'cash-outline', other: 'card-outline' };
+
+export interface Account {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  color: string;
+  /** Balance at openingDate; everything logged on the account is added to it. */
+  opening: number;
+  openingDate: number;
+  archived: boolean;
+  createdAt: number;
+}
+
+/** Money moving between accounts (transfer, ATM withdrawal) or a correction to match the real balance. */
+export interface AccountMove {
+  id: string;
+  kind: 'transfer' | 'adjust';
+  fromId: string | null;
+  toId: string | null;
+  amount: number;
+  note: string | null;
+  date: number;
+  createdAt: number;
 }
 
 /** Dart / tontine: a rotating savings circle. */
@@ -115,6 +146,7 @@ export interface JarMove {
   amount: number; // + deposit, − withdrawal
   note: string | null;
   date: number;
+  accountId?: string | null; // account the money came from / went back to
 }
 
 /** key = category or 'all' */

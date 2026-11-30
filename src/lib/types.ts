@@ -31,6 +31,8 @@ export interface Entry {
   /** Payments only – the loan this repays. */
   loanId: string | null;
   createdAt: number;
+  /** Account the money left from / arrived in (optional). */
+  accountId?: string | null;
 }
 
 export interface LoanView extends Entry {
@@ -87,6 +89,8 @@ export interface Settings {
   backupChatId: string;
   backupEvery: 'off' | 'daily' | 'weekly';
   lastBackupAt: number;
+  /** Account pre-selected when logging money. */
+  defaultAccountId: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -103,4 +107,5 @@ export const DEFAULT_SETTINGS: Settings = {
   backupChatId: '',
   backupEvery: 'off',
   lastBackupAt: 0,
+  defaultAccountId: '',
 };

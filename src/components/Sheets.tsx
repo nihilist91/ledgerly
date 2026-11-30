@@ -12,6 +12,7 @@ import type { Expense } from '@/lib/walletTypes';
 import { useCurrency } from '@/store/useLedger';
 import { useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
+import { AccountPicker } from './AccountPicker';
 import { AmountKeypad } from './AmountKeypad';
 import { Button, T } from './ui';
 
@@ -41,6 +42,7 @@ export function AmountSheet({
   accent,
   allowZero,
   secondary,
+  account,
   onConfirm,
   onClose,
 }: {
@@ -52,11 +54,14 @@ export function AmountSheet({
   accent?: string;
   allowZero?: boolean;
   secondary?: { label: string; onPress: () => void };
-  onConfirm: (minor: number) => void;
+  /** Show an account picker (pre-selected with this id). Leave undefined to hide it. */
+  account?: { initial: string | null; label: string };
+  onConfirm: (minor: number, accountId: string | null) => void;
   onClose: () => void;
 }) {
   const currency = useCurrency();
   const [expr, setExpr] = useState(initial ? plainAmount(initial) : '');
+  const [accountId, setAccountId] = useState<string | null>(account?.initial ?? null);
   const amount = toMinor(evaluateLive(expr) ?? 0);
   return (
     <BottomSheet visible={visible} onClose={onClose}>
@@ -69,9 +74,10 @@ export function AmountSheet({
         </T>
       ) : null}
       <AmountKeypad value={expr} onChange={setExpr} currency={currency} accent={accent} compact />
+      {account && <AccountPicker value={accountId} onChange={setAccountId} label={account.label} />}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         {secondary && <Button title={secondary.label} kind="soft" onPress={secondary.onPress} style={{ flex: 1 }} />}
-        <Button title={confirmLabel} icon="checkmark" color={accent} onPress={() => onConfirm(amount)} disabled={!allowZero && amount <= 0} style={{ flex: 1 }} />
+        <Button title={confirmLabel} icon="checkmark" color={accent} onPress={() => onConfirm(amount, accountId)} disabled={!allowZero && amount <= 0} style={{ flex: 1 }} />
       </View>
     </BottomSheet>
   );

@@ -187,3 +187,40 @@ import { noteIsEmpty } from '../src/lib/noteTypes';
   assert.equal(noteIsEmpty({ title: '', body: '', items: [{ id: '1', text: 'bread', done: false }] }), false);
   console.log('v1.4 recap/notes OK');
 }
+
+// ---------- v1.5: account balances ----------
+import { accountBalance, accountTxns } from '../src/lib/accounts';
+{
+  const T0 = new Date(2026, 10, 29, 20).getTime();
+  const at = (h: number) => new Date(2026, 10, 30, h).getTime();
+  const tgr = { id: 'tgr', name: 'TGR', kind: 'bank', color: '#000', opening: 808768, openingDate: T0, archived: false, createdAt: T0 } as any;
+  const bmce = { id: 'bmce', name: 'BMCE', kind: 'bank', color: '#000', opening: 1957020, openingDate: T0, archived: false, createdAt: T0 } as any;
+  const cash = { id: 'cash', name: 'Cash', kind: 'cash', color: '#000', opening: 0, openingDate: T0, archived: false, createdAt: T0 } as any;
+  const data: any = {
+    accounts: [tgr, bmce, cash],
+    expenses: [
+      { id: 'x1', name: 'Loan installment', amount: 269264, category: 'other', date: at(8), accountId: 'bmce' },
+      { id: 'x2', name: 'Bread', amount: 1000, category: 'food', date: at(12), accountId: 'cash' },
+      { id: 'old', name: 'Before opening', amount: 99999, category: 'food', date: T0 - 1000, accountId: 'tgr' }, // ignored
+    ],
+    receipts: [{ id: 'r1', incomeId: 's', period: '2026-11', amount: 679895, date: at(9), accountId: 'tgr' }],
+    incomes: [{ id: 's', name: 'Salary' }],
+    moves: [
+      { id: 'm1', kind: 'transfer', fromId: 'tgr', toId: 'cash', amount: 10000, note: 'ATM', date: at(10), createdAt: at(10) }, // 100 DH withdrawal
+      { id: 'm2', kind: 'transfer', fromId: 'tgr', toId: 'bmce', amount: 500000, note: null, date: at(11), createdAt: at(11) }, // 5,000 to BMCE
+      { id: 'm3', kind: 'adjust', fromId: null, toId: 'cash', amount: -500, note: null, date: at(13), createdAt: at(13) },
+    ],
+    jarMoves: [{ id: 'j1', jarId: 'jar', amount: 20000, note: null, date: at(14), accountId: 'bmce' }],
+    jars: [{ id: 'jar', name: 'Safety fund' }],
+    entries: [{ id: 'l1', personId: 'p', kind: 'loan', direction: 'lent', amount: 30000, note: null, date: at(15), dueDate: null, loanId: null, createdAt: at(15), accountId: 'cash' }],
+    people: [{ id: 'p', name: 'Ali' }],
+  };
+  // TGR: 8,087.68 + 6,798.95 salary − 100 ATM − 5,000 transfer = 9,786.63
+  assert.equal(accountBalance(tgr, data), 808768 + 679895 - 10000 - 500000);
+  // BMCE: 19,570.20 − 2,692.64 + 5,000 − 200 (jar) = 21,677.56
+  assert.equal(accountBalance(bmce, data), 1957020 - 269264 + 500000 - 20000);
+  // Cash: 0 + 100 − 10 bread − 5 adjust − 300 lent = −215
+  assert.equal(accountBalance(cash, data), 10000 - 1000 - 500 - 30000);
+  assert.equal(accountTxns(tgr, data).length, 3);
+  console.log('v1.5 accounts OK');
+}

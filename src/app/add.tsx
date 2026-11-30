@@ -16,6 +16,8 @@ import { haptic } from '@/lib/haptics';
 import { buildLoans, DAY } from '@/lib/ledger';
 import { formatMoney, plainAmount, toMinor } from '@/lib/money';
 import type { Direction } from '@/lib/types';
+import { AccountPicker } from '@/components/AccountPicker';
+import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency, useLedger, useSnapshot } from '@/store/useLedger';
 import { radius, useTheme } from '@/theme';
 
@@ -49,6 +51,8 @@ export default function QuickAdd() {
   const [date, setDate] = useState<number>(() => editing?.date ?? today);
   const [due, setDue] = useState<number | null>(editing?.dueDate ?? null);
   const [q, setQ] = useState('');
+  const defaultAccount = useDefaultAccountId();
+  const [accountId, setAccountId] = useState<string | null>(editing ? (editing.accountId ?? null) : defaultAccount);
 
   const amount = toMinor(evaluateLive(expr) ?? 0);
   const person = summaries.find((s) => s.person.id === personId)?.person;
@@ -76,9 +80,9 @@ export default function QuickAdd() {
         Alert.alert(t('add.tooLow'), t('add.tooLowBody', { amount: formatMoney(editing.paid, currency) }));
         return;
       }
-      editLoan(editing.id, { amount, personId, direction, note: note.trim() || null, date, dueDate: due });
+      editLoan(editing.id, { amount, personId, direction, note: note.trim() || null, date, dueDate: due, accountId });
     } else {
-      addLoan({ personId, direction, amount, note, date, dueDate: due });
+      addLoan({ personId, direction, amount, note, date, dueDate: due, accountId });
     }
     if (due !== null && useLedger.getState().settings.notifications) requestNotificationPermission().catch(() => {});
     haptic.success();
@@ -270,6 +274,8 @@ export default function QuickAdd() {
                 );
               })}
             </View>
+
+            <AccountPicker value={accountId} onChange={setAccountId} label={direction === 'lent' ? t('accounts.paidFrom') : t('accounts.receivedIn')} />
 
             <T v="label" muted style={{ marginTop: 22, marginBottom: 10 }}>
               {t('common.note')}

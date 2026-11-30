@@ -10,6 +10,7 @@ import { useT } from '@/i18n/useT';
 import { formatDate } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
+import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency } from '@/store/useLedger';
 import { jarBalance, useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
@@ -24,6 +25,7 @@ export default function JarDetail() {
   const moves = useMoney((s) => s.jarMoves);
   const { moveJar, removeMove, removeJar } = useMoney.getState();
   const [sheet, setSheet] = useState<'in' | 'out' | null>(null);
+  const defaultAccount = useDefaultAccountId('savings');
 
   if (!jar) return null;
   const bal = jarBalance(moves, jar.id);
@@ -118,8 +120,9 @@ export default function JarDetail() {
           subtitle={jar.name}
           confirmLabel={t('common.save')}
           accent={sheet === 'in' ? jar.color : c.owe}
-          onConfirm={(amt) => {
-            moveJar(jar.id, sheet === 'in' ? amt : -Math.min(amt, bal));
+          account={{ initial: defaultAccount, label: sheet === 'in' ? t('accounts.takenFrom') : t('accounts.receivedIn') }}
+          onConfirm={(amt, acc) => {
+            moveJar(jar.id, sheet === 'in' ? amt : -Math.min(amt, bal), null, acc);
             setSheet(null);
             haptic.success();
             if (sheet === 'in' && bal < jar.target && bal + amt >= jar.target) Alert.alert('🎉', t('jars.reached'));

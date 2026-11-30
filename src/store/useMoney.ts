@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as m from '@/db/money';
 import { newId } from '@/db/repo';
 import { activeTrip, crossedBudgets, monthKey, monthTotals, tripLogged, type BudgetUse } from '@/lib/wallet';
-import type { Bill, Budgets, Category, Dart, Expense, Income, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
+import type { Account, Bill, Budgets, Category, Dart, Expense, Income, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
 import { UNLOGGED } from '@/lib/walletTypes';
 
 interface MoneyState extends m.MoneyData {
@@ -20,13 +20,14 @@ interface MoneyState extends m.MoneyData {
     billId?: string | null;
     period?: string | null;
     dartId?: string | null;
+    accountId?: string | null;
     qty?: string | null;
     note?: string | null;
   }) => BudgetUse[];
   updateExpense: (e: Expense) => void;
   removeExpense: (id: string) => void;
 
-  startTrip: (cashStart: number | null) => Trip;
+  startTrip: (cashStart: number | null, accountId?: string | null) => Trip;
   /** Ends the trip. If cash left is known, money not logged becomes an "unlogged" row. Returns that unlogged amount. */
   endTrip: (tripId: string, cashEnd: number | null) => number;
   updateTrip: (t: Trip) => void;
@@ -40,23 +41,43 @@ interface MoneyState extends m.MoneyData {
   saveBill: (b: Omit<Bill, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   saveIncome: (i: Omit<Income, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   removeIncome: (id: string) => void;
-  receiveIncome: (income: Income, amount: number, period: string) => void;
+  receiveIncome: (income: Income, amount: number, period: string, accountId?: string | null) => void;
   removeReceipt: (id: string) => void;
   saveDart: (d: Omit<Dart, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   removeDart: (id: string) => void;
-  payDart: (dart: Dart, amount: number) => BudgetUse[];
+  payDart: (dart: Dart, amount: number, accountId?: string | null) => BudgetUse[];
+  saveAccount: (a: Omit<Account, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => Account;
+  removeAccount: (id: string) => void;
+  /** Move money between two accounts (e.g. ATM withdrawal: bank → cash). */
+  transfer: (fromId: string, toId: string, amount: number, note?: string | null, date?: number) => void;
+  /** Records a correction so the app balance equals the real one. */
+  setRealBalance: (accountId: string, delta: number, note?: string | null) => void;
+  removeAccountMove: (id: string) => void;
   removeBill: (id: string) => void;
-  payBill: (bill: Bill, amount: number, period: string) => BudgetUse[];
+  payBill: (bill: Bill, amount: number, period: string, accountId?: string | null) => BudgetUse[];
 
   setBudget: (key: string, amount: number) => void;
 
   saveJar: (j: Omit<Jar, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   removeJar: (id: string) => void;
-  moveJar: (jarId: string, amount: number, note?: string | null) => void;
+  moveJar: (jarId: string, amount: number, note?: string | null, accountId?: string | null) => void;
   removeMove: (id: string) => void;
 }
 
-const empty: m.MoneyData = { expenses: [], trips: [], shopping: [], bills: [], budgets: {} as Budgets, jars: [], jarMoves: [], incomes: [], incomeReceipts: [], darts: [] };
+const empty: m.MoneyData = {
+  expenses: [],
+  trips: [],
+  shopping: [],
+  bills: [],
+  budgets: {} as Budgets,
+  jars: [],
+  jarMoves: [],
+  incomes: [],
+  incomeReceipts: [],
+  darts: [],
+  accounts: [],
+  accountMoves: [],
+};
 
 export const useMoney = create<MoneyState>((set, get) => ({
   ...empty,
@@ -79,6 +100,7 @@ export const useMoney = create<MoneyState>((set, get) => ({
       billId: input.billId ?? null,
       period: input.period ?? null,
       dartId: input.dartId ?? null,
+      accountId: input.accountId ?? null,
       qty: input.qty?.trim() || null,
       note: input.note?.trim() || null,
       createdAt: now,
@@ -98,10 +120,10 @@ export const useMoney = create<MoneyState>((set, get) => ({
     set(m.loadMoney());
   },
 
-  startTrip: (cashStart) => {
+  startTrip: (cashStart, accountId = null) => {
     const existing = activeTrip(get().trips);
     if (existing) return existing;
-    const t: Trip = { id: newId(), startedAt: Date.now(), endedAt: null, cashStart, cashEnd: null, note: null };
+    const t: Trip = { id: newId(), startedAt: Date.now(), endedAt: null, cashStart, cashEnd: null, note: null, accountId };
     m.insertTrip(t);
     set(m.loadMoney());
     return t;
@@ -115,7 +137,21 @@ export const useMoney = create<MoneyState>((set, get) => ({
     if (t.cashStart !== null && cashEnd !== null) {
       unlogged = t.cashStart - cashEnd - tripLogged(get().expenses, tripId);
       if (unlogged > 0) {
-        m.insertExpense({ id: newId(), name: UNLOGGED, amount: unlogged, category: 'food', date: now, tripId, billId: null, period: null, dartId: null, qty: null, note: null, createdAt: now });
+        m.insertExpense({
+          id: newId(),
+          name: UNLOGGED,
+          amount: unlogged,
+          category: 'food',
+          date: now,
+          tripId,
+          billId: null,
+          period: null,
+          dartId: null,
+          accountId: t.accountId ?? null,
+          qty: null,
+          note: null,
+          createdAt: now,
+        });
       }
     }
     m.clearDoneItems(); // bought items leave the list; forgotten ones stay for next time
@@ -163,7 +199,7 @@ export const useMoney = create<MoneyState>((set, get) => ({
     m.deleteBill(id);
     set(m.loadMoney());
   },
-  payBill: (bill, amount, period) => get().addExpense({ name: bill.name, amount, category: bill.category, billId: bill.id, period }),
+  payBill: (bill, amount, period, accountId = null) => get().addExpense({ name: bill.name, amount, category: bill.category, billId: bill.id, period, accountId }),
 
   saveIncome: (i) => {
     m.upsertIncome({ ...i, id: i.id ?? newId(), createdAt: i.createdAt ?? Date.now() });
@@ -173,9 +209,9 @@ export const useMoney = create<MoneyState>((set, get) => ({
     m.deleteIncome(id);
     set(m.loadMoney());
   },
-  receiveIncome: (income, amount, period) => {
+  receiveIncome: (income, amount, period, accountId = null) => {
     const existing = get().incomeReceipts.find((r) => r.incomeId === income.id && r.period === period);
-    m.insertReceipt({ id: existing?.id ?? newId(), incomeId: income.id, period, amount, date: Date.now() });
+    m.insertReceipt({ id: existing?.id ?? newId(), incomeId: income.id, period, amount, date: Date.now(), accountId });
     set(m.loadMoney());
   },
   removeReceipt: (id) => {
@@ -190,7 +226,32 @@ export const useMoney = create<MoneyState>((set, get) => ({
     m.deleteDart(id);
     set(m.loadMoney());
   },
-  payDart: (dart, amount) => get().addExpense({ name: dart.name, amount, category: 'debt', dartId: dart.id }),
+  payDart: (dart, amount, accountId = null) => get().addExpense({ name: dart.name, amount, category: 'debt', dartId: dart.id, accountId }),
+  saveAccount: (a) => {
+    const acc: Account = { ...a, id: a.id ?? newId(), createdAt: a.createdAt ?? Date.now() };
+    m.upsertAccount(acc);
+    set(m.loadMoney());
+    return acc;
+  },
+  removeAccount: (id) => {
+    m.deleteAccount(id);
+    set(m.loadMoney());
+  },
+  transfer: (fromId, toId, amount, note = null, date = Date.now()) => {
+    if (!amount || fromId === toId) return;
+    m.insertAccountMove({ id: newId(), kind: 'transfer', fromId, toId, amount, note: note?.trim() || null, date, createdAt: Date.now() });
+    set({ accountMoves: m.loadMoney().accountMoves });
+  },
+  setRealBalance: (accountId, delta, note = null) => {
+    if (!delta) return;
+    const now = Date.now();
+    m.insertAccountMove({ id: newId(), kind: 'adjust', fromId: null, toId: accountId, amount: delta, note: note?.trim() || null, date: now, createdAt: now });
+    set({ accountMoves: m.loadMoney().accountMoves });
+  },
+  removeAccountMove: (id) => {
+    m.deleteAccountMove(id);
+    set({ accountMoves: m.loadMoney().accountMoves });
+  },
 
   setBudget: (key, amount) => {
     m.setBudget(key, amount);
@@ -205,9 +266,9 @@ export const useMoney = create<MoneyState>((set, get) => ({
     m.deleteJar(id);
     set(m.loadMoney());
   },
-  moveJar: (jarId, amount, note = null) => {
+  moveJar: (jarId, amount, note = null, accountId = null) => {
     if (!amount) return;
-    const mv: JarMove = { id: newId(), jarId, amount, note: note?.trim() || null, date: Date.now() };
+    const mv: JarMove = { id: newId(), jarId, amount, note: note?.trim() || null, date: Date.now(), accountId };
     m.insertMove(mv);
     set({ jarMoves: m.loadMoney().jarMoves });
   },

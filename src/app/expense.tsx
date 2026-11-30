@@ -15,6 +15,8 @@ import { DAY } from '@/lib/ledger';
 import { formatMoney, plainAmount, toMinor } from '@/lib/money';
 import { budgetWarning } from '@/lib/budgetAlert';
 import { CATEGORIES, CATEGORY_META, type Category } from '@/lib/walletTypes';
+import { AccountPicker } from '@/components/AccountPicker';
+import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency } from '@/store/useLedger';
 import { useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
@@ -34,6 +36,8 @@ export default function ExpenseScreen() {
   const [category, setCategory] = useState<Category>(editing?.category ?? params.category ?? 'food');
   const [name, setName] = useState(editing?.name ?? '');
   const [date, setDate] = useState(editing?.date ?? today);
+  const defaultAccount = useDefaultAccountId();
+  const [accountId, setAccountId] = useState<string | null>(editing ? (editing.accountId ?? null) : defaultAccount);
   const amount = toMinor(evaluateLive(expr) ?? 0);
   const sameDay = (a: number, b: number) => formatDate(a, true) === formatDate(b, true);
 
@@ -41,9 +45,9 @@ export default function ExpenseScreen() {
     if (amount <= 0) return;
     const label = name.trim() || t(`cat.${category}`);
     if (editing) {
-      updateExpense({ ...editing, amount, category, name: label, date });
+      updateExpense({ ...editing, amount, category, name: label, date, accountId });
     } else {
-      const crossed = addExpense({ name: label, amount, category, date });
+      const crossed = addExpense({ name: label, amount, category, date, accountId });
       budgetWarning(crossed, t, currency);
     }
     haptic.success();
@@ -109,6 +113,8 @@ export default function ExpenseScreen() {
           style={{ backgroundColor: c.surface, borderRadius: radius.md, paddingHorizontal: 14, height: 48, color: c.text, fontSize: 15, marginTop: 14, textAlign: isRTL() ? 'right' : 'left' }}
           maxLength={60}
         />
+
+        <AccountPicker value={accountId} onChange={setAccountId} label={t('accounts.paidFrom')} />
 
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
           <Chip label={t('date.today')} active={sameDay(date, today)} onPress={() => setDate(today)} />

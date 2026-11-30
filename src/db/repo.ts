@@ -18,6 +18,7 @@ type EntryRow = {
   due_date: number | null;
   loan_id: string | null;
   created_at: number;
+  account_id?: string | null;
 };
 
 const toPerson = (r: PersonRow): Person => ({
@@ -40,6 +41,7 @@ const toEntry = (r: EntryRow): Entry => ({
   dueDate: r.due_date,
   loanId: r.loan_id,
   createdAt: r.created_at,
+  accountId: r.account_id ?? null,
 });
 
 export const newId = () => Crypto.randomUUID();
@@ -77,8 +79,8 @@ export function listEntries(): Entry[] {
 
 export function insertEntry(e: Entry) {
   db.runSync(
-    `INSERT INTO entries (id, person_id, kind, direction, amount, note, date, due_date, loan_id, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO entries (id, person_id, kind, direction, amount, note, date, due_date, loan_id, created_at, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     e.id,
     e.personId,
     e.kind,
@@ -89,6 +91,7 @@ export function insertEntry(e: Entry) {
     e.dueDate,
     e.loanId,
     e.createdAt,
+    e.accountId ?? null,
   );
 }
 
@@ -96,10 +99,10 @@ export function insertEntries(list: Entry[]) {
   db.withTransactionSync(() => list.forEach(insertEntry));
 }
 
-export function updateEntry(id: string, patch: Partial<Pick<Entry, 'amount' | 'note' | 'date' | 'dueDate' | 'direction' | 'personId'>>) {
+export function updateEntry(id: string, patch: Partial<Pick<Entry, 'amount' | 'note' | 'date' | 'dueDate' | 'direction' | 'personId' | 'accountId'>>) {
   const cols: string[] = [];
   const vals: (string | number | null)[] = [];
-  const map: Record<string, string> = { amount: 'amount', note: 'note', date: 'date', dueDate: 'due_date', direction: 'direction', personId: 'person_id' };
+  const map: Record<string, string> = { amount: 'amount', note: 'note', date: 'date', dueDate: 'due_date', direction: 'direction', personId: 'person_id', accountId: 'account_id' };
   for (const [k, v] of Object.entries(patch)) {
     if (v === undefined) continue;
     cols.push(`${map[k]} = ?`);
@@ -189,8 +192,8 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
     const ordered = [...data.entries].sort((a, b) => (a.kind === 'payment' ? 1 : 0) - (b.kind === 'payment' ? 1 : 0));
     for (const e of ordered) {
       db.runSync(
-        `INSERT OR REPLACE INTO entries (id, person_id, kind, direction, amount, note, date, due_date, loan_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO entries (id, person_id, kind, direction, amount, note, date, due_date, loan_id, created_at, account_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         e.id,
         e.personId,
         e.kind,
@@ -201,6 +204,7 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
         e.dueDate ?? null,
         e.loanId ?? null,
         e.createdAt ?? e.date,
+        e.accountId ?? null,
       );
     }
     if (data.money) importMoney(data.money, mode);

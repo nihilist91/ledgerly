@@ -16,6 +16,8 @@ import { formatMoney, toMinor } from '@/lib/money';
 import { activeTrip, normName, priceChange, priceHistory, pricePoint, tripLogged, tripSpent } from '@/lib/wallet';
 import type { Expense } from '@/lib/walletTypes';
 import { UNLOGGED } from '@/lib/walletTypes';
+import { AccountPicker } from '@/components/AccountPicker';
+import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency } from '@/store/useLedger';
 import { useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
@@ -33,6 +35,8 @@ export default function TripScreen() {
   const [cashExpr, setCashExpr] = useState('');
   const [sheet, setSheet] = useState<Sheet>(null);
   const [sheetKey, setSheetKey] = useState(0);
+  const cashAccount = useDefaultAccountId('cash');
+  const [startAccount, setStartAccount] = useState<string | null>(cashAccount);
 
   const trip = params.id ? trips.find((x) => x.id === params.id) : activeTrip(trips);
   const open = (s: Sheet) => {
@@ -44,7 +48,7 @@ export default function TripScreen() {
   if (!trip) {
     const cash = toMinor(evaluateLive(cashExpr) ?? 0);
     const begin = (amount: number | null) => {
-      startTrip(amount);
+      startTrip(amount, startAccount);
       haptic.success();
     };
     return (
@@ -64,6 +68,7 @@ export default function TripScreen() {
             {t('trip.howMuchCashHint')}
           </T>
           <AmountKeypad value={cashExpr} onChange={setCashExpr} currency={currency} accent={c.owed} />
+          <AccountPicker value={startAccount} onChange={setStartAccount} label={t('accounts.tripFrom')} />
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
             <Button title={t('trip.noCount')} kind="soft" onPress={() => begin(null)} style={{ flex: 1 }} />
             <Button title={t('trip.go')} icon="play" color={c.owed} onPress={() => begin(cash)} disabled={cash <= 0} style={{ flex: 1 }} />
@@ -85,7 +90,15 @@ export default function TripScreen() {
     if (sheet?.kind === 'edit') {
       updateExpense({ ...sheet.expense, name: v.name, qty: v.qty || null, amount: v.amount });
     } else {
-      const crossed = addExpense({ name: v.name, qty: v.qty, amount: v.amount, category: 'food', tripId: trip.id, date: active ? undefined : trip.endedAt ?? undefined });
+      const crossed = addExpense({
+        name: v.name,
+        qty: v.qty,
+        amount: v.amount,
+        category: 'food',
+        tripId: trip.id,
+        accountId: trip.accountId ?? null,
+        date: active ? undefined : (trip.endedAt ?? undefined),
+      });
       setTimeout(() => budgetWarning(crossed, t, currency), 400);
       // A forgotten item explains part of the "not logged" money — shrink that row so totals don't double count.
       const unloggedRow = !active ? items.find((e) => e.name === UNLOGGED) : undefined;

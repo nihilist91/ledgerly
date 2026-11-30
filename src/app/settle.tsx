@@ -11,6 +11,8 @@ import { firstName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { formatMoney, plainAmount, toMinor } from '@/lib/money';
 import type { Direction } from '@/lib/types';
+import { AccountPicker } from '@/components/AccountPicker';
+import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency, useLedger, useSnapshot } from '@/store/useLedger';
 import { radius, useTheme } from '@/theme';
 
@@ -37,6 +39,8 @@ export default function Settle() {
   const [mode, setMode] = useState<'full' | 'partial'>('full');
   const [expr, setExpr] = useState('');
   const [note, setNote] = useState('');
+  const defaultAccount = useDefaultAccountId();
+  const [accountId, setAccountId] = useState<string | null>(defaultAccount);
 
   if (!summary) {
     return (
@@ -55,8 +59,8 @@ export default function Settle() {
 
   const confirm = () => {
     if (amount <= 0) return;
-    if (loan) repayLoan(loan.id, amount, note);
-    else repayPerson(summary.person.id, direction, amount, note);
+    if (loan) repayLoan(loan.id, amount, note, accountId);
+    else repayPerson(summary.person.id, direction, amount, note, accountId);
     haptic.success();
     router.back();
   };
@@ -134,6 +138,8 @@ export default function Settle() {
             </View>
           </View>
         )}
+
+        <AccountPicker value={accountId} onChange={setAccountId} label={mine ? t('accounts.receivedIn') : t('accounts.paidFrom')} />
 
         <TextInput
           value={note}

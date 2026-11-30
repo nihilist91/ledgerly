@@ -20,17 +20,17 @@ interface LedgerState {
   updatePerson: (p: Person) => void;
   removePerson: (id: string) => void;
 
-  addLoan: (input: { personId: string; direction: Direction; amount: number; note?: string | null; date?: number; dueDate?: number | null }) => Entry;
+  addLoan: (input: { personId: string; direction: Direction; amount: number; note?: string | null; date?: number; dueDate?: number | null; accountId?: string | null }) => Entry;
   /** Batch insert (used by group split). */
   addLoans: (inputs: { personId: string; direction: Direction; amount: number; note?: string | null; date?: number; dueDate?: number | null }[]) => void;
-  editLoan: (id: string, patch: Partial<Pick<Entry, 'amount' | 'note' | 'date' | 'dueDate' | 'direction' | 'personId'>>) => void;
+  editLoan: (id: string, patch: Partial<Pick<Entry, 'amount' | 'note' | 'date' | 'dueDate' | 'direction' | 'personId' | 'accountId'>>) => void;
   removeEntry: (id: string) => void;
   addNote: (personId: string, note: string) => void;
 
   /** Repay one specific loan (clamped to what's left). */
-  repayLoan: (loanId: string, amount: number, note?: string | null) => void;
+  repayLoan: (loanId: string, amount: number, note?: string | null, accountId?: string | null) => void;
   /** Lump-sum repayment for a person in one direction, spread oldest-first. */
-  repayPerson: (personId: string, direction: Direction, amount: number, note?: string | null) => void;
+  repayPerson: (personId: string, direction: Direction, amount: number, note?: string | null, accountId?: string | null) => void;
   /** Cancel out mutual debts: both sides are reduced by the smaller balance. */
   netOut: (personId: string) => number;
 
@@ -71,8 +71,8 @@ export const useLedger = create<LedgerState>((set, get) => ({
     get().refresh();
   },
 
-  addLoan: ({ personId, direction, amount, note = null, date = Date.now(), dueDate = null }) => {
-    const e: Entry = { id: repo.newId(), personId, kind: 'loan', direction, amount, note: note?.trim() || null, date, dueDate, loanId: null, createdAt: Date.now() };
+  addLoan: ({ personId, direction, amount, note = null, date = Date.now(), dueDate = null, accountId = null }) => {
+    const e: Entry = { id: repo.newId(), personId, kind: 'loan', direction, amount, note: note?.trim() || null, date, dueDate, loanId: null, createdAt: Date.now(), accountId };
     repo.insertEntry(e);
     set({ entries: repo.listEntries() });
     return e;
@@ -111,21 +111,45 @@ export const useLedger = create<LedgerState>((set, get) => ({
     set({ entries: repo.listEntries() });
   },
 
-  repayLoan: (loanId, amount, note = null) => {
+  repayLoan: (loanId, amount, note = null, accountId = null) => {
     const loan = buildLoans(get().entries).get(loanId);
     if (!loan) return;
     const take = Math.min(amount, loan.remaining);
     if (take <= 0) return;
     const now = Date.now();
-    repo.insertEntry({ id: repo.newId(), personId: loan.personId, kind: 'payment', direction: loan.direction, amount: take, note: note?.trim() || null, date: now, dueDate: null, loanId, createdAt: now });
+    repo.insertEntry({
+      id: repo.newId(),
+      personId: loan.personId,
+      kind: 'payment',
+      direction: loan.direction,
+      amount: take,
+      note: note?.trim() || null,
+      date: now,
+      dueDate: null,
+      loanId,
+      createdAt: now,
+      accountId,
+    });
     set({ entries: repo.listEntries() });
   },
-  repayPerson: (personId, direction, amount, note = null) => {
+  repayPerson: (personId, direction, amount, note = null, accountId = null) => {
     const open = [...buildLoans(get().entries).values()].filter((l) => l.personId === personId && l.status !== 'settled');
     const parts = allocateFifo(open, direction, amount);
     const now = Date.now();
     repo.insertEntries(
-      parts.map((p, i) => ({ id: repo.newId(), personId, kind: 'payment' as const, direction, amount: p.amount, note: note?.trim() || null, date: now, dueDate: null, loanId: p.loanId, createdAt: now + i })),
+      parts.map((p, i) => ({
+        id: repo.newId(),
+        personId,
+        kind: 'payment' as const,
+        direction,
+        amount: p.amount,
+        note: note?.trim() || null,
+        date: now,
+        dueDate: null,
+        loanId: p.loanId,
+        createdAt: now + i,
+        accountId,
+      })),
     );
     set({ entries: repo.listEntries() });
   },

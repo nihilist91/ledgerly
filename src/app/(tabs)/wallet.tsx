@@ -13,6 +13,8 @@ import { haptic } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
 import { billStatus, budgetUsage, dartStatus, incomeStatus, lastMonths, monthIncome, monthKey, monthTotals, shiftMonth, type BillStatus, type IncomeStatus, type DartStatus } from '@/lib/wallet';
 import { CATEGORY_META, UNLOGGED, type Category } from '@/lib/walletTypes';
+import { AccountsStrip } from '@/components/AccountsStrip';
+import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency } from '@/store/useLedger';
 import { jarBalance, useMoney } from '@/store/useMoney';
 import { radius, useTheme } from '@/theme';
@@ -43,6 +45,7 @@ export default function Wallet() {
   const [paying, setPaying] = useState<BillStatus | null>(null);
   const [receiving, setReceiving] = useState<IncomeStatus | null>(null);
   const [payingDart, setPayingDart] = useState<DartStatus | null>(null);
+  const defaultAccount = useDefaultAccountId();
   // Opened from a bill notification's "Paid" button for a bill without a fixed amount.
   const { pay } = useLocalSearchParams<{ pay?: string }>();
   useEffect(() => {
@@ -77,6 +80,8 @@ export default function Wallet() {
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 18, paddingBottom: 120 }}>
         <T v="title">{t('wallet.title')}</T>
+
+        <AccountsStrip />
 
         {/* Month switcher */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
@@ -483,8 +488,9 @@ export default function Wallet() {
           initial={paying.bill.amount || undefined}
           confirmLabel={t('bills.markPaid')}
           accent={c.owed}
-          onConfirm={(amt) => {
-            const crossed = payBill(paying.bill, amt, paying.period);
+          account={{ initial: defaultAccount, label: t('accounts.paidFrom') }}
+          onConfirm={(amt, acc) => {
+            const crossed = payBill(paying.bill, amt, paying.period, acc);
             setPaying(null);
             haptic.success();
             budgetWarning(crossed, t, currency);
@@ -500,8 +506,9 @@ export default function Wallet() {
           initial={receiving.income.amount}
           confirmLabel={t('income.markReceived')}
           accent={c.owed}
-          onConfirm={(amt) => {
-            receiveIncome(receiving.income, amt, receiving.period);
+          account={{ initial: defaultAccount, label: t('accounts.receivedIn') }}
+          onConfirm={(amt, acc) => {
+            receiveIncome(receiving.income, amt, receiving.period, acc);
             setReceiving(null);
             haptic.success();
           }}
@@ -516,8 +523,9 @@ export default function Wallet() {
           initial={payingDart.dart.contribution}
           confirmLabel={t('bills.markPaid')}
           accent={c.owe}
-          onConfirm={(amt) => {
-            const crossed = payDart(payingDart.dart, amt);
+          account={{ initial: defaultAccount, label: t('accounts.paidFrom') }}
+          onConfirm={(amt, acc) => {
+            const crossed = payDart(payingDart.dart, amt, acc);
             setPayingDart(null);
             haptic.success();
             budgetWarning(crossed, t, currency);

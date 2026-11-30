@@ -145,6 +145,34 @@ const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  // v5 — accounts (bank, cash…) with live balances
+  `
+  CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'bank',
+    color TEXT NOT NULL,
+    opening INTEGER NOT NULL DEFAULT 0,
+    opening_date INTEGER NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS account_moves (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'transfer',
+    from_id TEXT,
+    to_id TEXT,
+    amount INTEGER NOT NULL,
+    note TEXT,
+    date INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  ALTER TABLE expenses ADD COLUMN account_id TEXT;
+  ALTER TABLE income_receipts ADD COLUMN account_id TEXT;
+  ALTER TABLE jar_moves ADD COLUMN account_id TEXT;
+  ALTER TABLE trips ADD COLUMN account_id TEXT;
+  ALTER TABLE entries ADD COLUMN account_id TEXT;
+  `,
 ];
 
 export function migrate() {
