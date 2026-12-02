@@ -133,8 +133,8 @@ export function loadMoney(): MoneyData {
 // ---------- expenses ----------
 export function insertExpense(e: Expense) {
   db.runSync(
-    `INSERT OR REPLACE INTO expenses (id, name, amount, category, date, trip_id, bill_id, period, dart_id, qty, note, created_at, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO expenses (id, name, amount, category, date, trip_id, bill_id, period, dart_id, qty, note, created_at, account_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount, category = excluded.category, date = excluded.date, trip_id = excluded.trip_id, bill_id = excluded.bill_id, period = excluded.period, dart_id = excluded.dart_id, qty = excluded.qty, note = excluded.note, created_at = excluded.created_at, account_id = excluded.account_id`,
     e.id,
     e.name,
     e.amount,
@@ -155,7 +155,7 @@ export const deleteExpense = (id: string) => db.runSync('DELETE FROM expenses WH
 // ---------- trips ----------
 export function insertTrip(t: Trip) {
   db.runSync(
-    'INSERT OR REPLACE INTO trips (id, started_at, ended_at, cash_start, cash_end, note, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO trips (id, started_at, ended_at, cash_start, cash_end, note, account_id) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, ended_at = excluded.ended_at, cash_start = excluded.cash_start, cash_end = excluded.cash_end, note = excluded.note, account_id = excluded.account_id',
     t.id,
     t.startedAt,
     t.endedAt,
@@ -173,7 +173,7 @@ export const deleteTrip = (id: string) =>
 
 // ---------- shopping list ----------
 export function insertItem(i: ShoppingItem) {
-  db.runSync('INSERT OR REPLACE INTO shopping_items (id, name, qty, done, created_at, done_at) VALUES (?, ?, ?, ?, ?, ?)', i.id, i.name, i.qty, i.done ? 1 : 0, i.createdAt, i.doneAt);
+  db.runSync('INSERT INTO shopping_items (id, name, qty, done, created_at, done_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, qty = excluded.qty, done = excluded.done, created_at = excluded.created_at, done_at = excluded.done_at', i.id, i.name, i.qty, i.done ? 1 : 0, i.createdAt, i.doneAt);
 }
 export const deleteItem = (id: string) => db.runSync('DELETE FROM shopping_items WHERE id = ?', id);
 export const clearDoneItems = () => db.runSync('DELETE FROM shopping_items WHERE done = 1');
@@ -181,7 +181,7 @@ export const clearDoneItems = () => db.runSync('DELETE FROM shopping_items WHERE
 // ---------- bills ----------
 export function upsertBill(b: Bill) {
   db.runSync(
-    'INSERT OR REPLACE INTO bills (id, name, amount, due_day, category, active, created_at, every_months, anchor_month) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO bills (id, name, amount, due_day, category, active, created_at, every_months, anchor_month) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount, due_day = excluded.due_day, category = excluded.category, active = excluded.active, created_at = excluded.created_at, every_months = excluded.every_months, anchor_month = excluded.anchor_month',
     b.id,
     b.name,
     b.amount,
@@ -198,7 +198,7 @@ export const deleteBill = (id: string) => db.runSync('DELETE FROM bills WHERE id
 // ---------- income ----------
 export function upsertIncome(i: Income) {
   db.runSync(
-    'INSERT OR REPLACE INTO incomes (id, name, amount, every_months, day, anchor_month, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO incomes (id, name, amount, every_months, day, anchor_month, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount, every_months = excluded.every_months, day = excluded.day, anchor_month = excluded.anchor_month, active = excluded.active, created_at = excluded.created_at',
     i.id,
     i.name,
     i.amount,
@@ -212,7 +212,7 @@ export function upsertIncome(i: Income) {
 export const deleteIncome = (id: string) => db.runSync('DELETE FROM incomes WHERE id = ?', id);
 export function insertReceipt(r: IncomeReceipt) {
   db.runSync(
-    'INSERT OR REPLACE INTO income_receipts (id, income_id, period, amount, date, account_id) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO income_receipts (id, income_id, period, amount, date, account_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET income_id = excluded.income_id, period = excluded.period, amount = excluded.amount, date = excluded.date, account_id = excluded.account_id',
     r.id,
     r.incomeId,
     r.period,
@@ -226,8 +226,8 @@ export const deleteReceipt = (id: string) => db.runSync('DELETE FROM income_rece
 // ---------- darts ----------
 export function upsertDart(d: Dart) {
   db.runSync(
-    `INSERT OR REPLACE INTO darts (id, name, contribution, every_months, members, payout, received, payout_date, first_due, payments_at_setup, active, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO darts (id, name, contribution, every_months, members, payout, received, payout_date, first_due, payments_at_setup, active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, contribution = excluded.contribution, every_months = excluded.every_months, members = excluded.members, payout = excluded.payout, received = excluded.received, payout_date = excluded.payout_date, first_due = excluded.first_due, payments_at_setup = excluded.payments_at_setup, active = excluded.active, created_at = excluded.created_at`,
     d.id,
     d.name,
     d.contribution,
@@ -250,24 +250,24 @@ export const deleteDart = (id: string) =>
 
 // ---------- budgets ----------
 export function setBudget(key: string, amount: number) {
-  if (amount > 0) db.runSync('INSERT OR REPLACE INTO budgets (category, amount) VALUES (?, ?)', key, amount);
+  if (amount > 0) db.runSync('INSERT INTO budgets (category, amount) VALUES (?, ?) ON CONFLICT(category) DO UPDATE SET amount = excluded.amount', key, amount);
   else db.runSync('DELETE FROM budgets WHERE category = ?', key);
 }
 
 // ---------- jars ----------
 export function upsertJar(j: Jar) {
-  db.runSync('INSERT OR REPLACE INTO jars (id, name, target, color, created_at) VALUES (?, ?, ?, ?, ?)', j.id, j.name, j.target, j.color, j.createdAt);
+  db.runSync('INSERT INTO jars (id, name, target, color, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, target = excluded.target, color = excluded.color, created_at = excluded.created_at', j.id, j.name, j.target, j.color, j.createdAt);
 }
 export const deleteJar = (id: string) => db.runSync('DELETE FROM jars WHERE id = ?', id);
 export function insertMove(m: JarMove) {
-  db.runSync('INSERT OR REPLACE INTO jar_moves (id, jar_id, amount, note, date, account_id) VALUES (?, ?, ?, ?, ?, ?)', m.id, m.jarId, m.amount, m.note, m.date, m.accountId ?? null);
+  db.runSync('INSERT INTO jar_moves (id, jar_id, amount, note, date, account_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET jar_id = excluded.jar_id, amount = excluded.amount, note = excluded.note, date = excluded.date, account_id = excluded.account_id', m.id, m.jarId, m.amount, m.note, m.date, m.accountId ?? null);
 }
 export const deleteMove = (id: string) => db.runSync('DELETE FROM jar_moves WHERE id = ?', id);
 
 // ---------- accounts ----------
 export function upsertAccount(a: Account) {
   db.runSync(
-    'INSERT OR REPLACE INTO accounts (id, name, kind, color, opening, opening_date, archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO accounts (id, name, kind, color, opening, opening_date, archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, kind = excluded.kind, color = excluded.color, opening = excluded.opening, opening_date = excluded.opening_date, archived = excluded.archived, created_at = excluded.created_at',
     a.id,
     a.name,
     a.kind,
@@ -287,7 +287,7 @@ export const deleteAccount = (id: string) =>
   });
 export function insertAccountMove(m: AccountMove) {
   db.runSync(
-    'INSERT OR REPLACE INTO account_moves (id, kind, from_id, to_id, amount, note, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO account_moves (id, kind, from_id, to_id, amount, note, date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET kind = excluded.kind, from_id = excluded.from_id, to_id = excluded.to_id, amount = excluded.amount, note = excluded.note, date = excluded.date, created_at = excluded.created_at',
     m.id,
     m.kind,
     m.fromId,

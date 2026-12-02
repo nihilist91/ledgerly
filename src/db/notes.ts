@@ -28,8 +28,8 @@ export const listNotes = (): Note[] => db.getAllSync<Row>('SELECT * FROM notes O
 
 export function upsertNote(n: Note) {
   db.runSync(
-    `INSERT OR REPLACE INTO notes (id, title, body, tag, pinned, items, remind_at, done, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO notes (id, title, body, tag, pinned, items, remind_at, done, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, body = excluded.body, tag = excluded.tag, pinned = excluded.pinned, items = excluded.items, remind_at = excluded.remind_at, done = excluded.done, created_at = excluded.created_at, updated_at = excluded.updated_at`,
     n.id,
     n.title,
     n.body,

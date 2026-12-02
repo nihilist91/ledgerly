@@ -179,7 +179,7 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
     }
     for (const p of data.people) {
       db.runSync(
-        'INSERT OR REPLACE INTO people (id, name, phone, avatar_uri, color, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO people (id, name, phone, avatar_uri, color, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, phone = excluded.phone, avatar_uri = excluded.avatar_uri, color = excluded.color, created_at = excluded.created_at',
         p.id,
         p.name,
         p.phone ?? null,
@@ -192,8 +192,8 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
     const ordered = [...data.entries].sort((a, b) => (a.kind === 'payment' ? 1 : 0) - (b.kind === 'payment' ? 1 : 0));
     for (const e of ordered) {
       db.runSync(
-        `INSERT OR REPLACE INTO entries (id, person_id, kind, direction, amount, note, date, due_date, loan_id, created_at, account_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO entries (id, person_id, kind, direction, amount, note, date, due_date, loan_id, created_at, account_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET person_id = excluded.person_id, kind = excluded.kind, direction = excluded.direction, amount = excluded.amount, note = excluded.note, date = excluded.date, due_date = excluded.due_date, loan_id = excluded.loan_id, created_at = excluded.created_at, account_id = excluded.account_id`,
         e.id,
         e.personId,
         e.kind,
@@ -214,7 +214,7 @@ export function importAll(data: BackupFile, mode: 'replace' | 'merge') {
     if (mode === 'replace' && data.settings) {
       for (const [k, v] of Object.entries(data.settings)) {
         if (k === 'backupToken' || k === 'lastBackupAt') continue; // keep this phone's own backup setup
-        db.runSync('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', k, JSON.stringify(v));
+        db.runSync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, JSON.stringify(v));
       }
     }
   });
