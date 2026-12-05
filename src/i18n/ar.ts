@@ -650,4 +650,11 @@ export const ar: Record<TKey, string> = {
   'accounts.historyHint': 'ضغطة مطوّلة على تحويل أو تصحيح باش تحذفو. المصاريف كتعدّل من المصاريف.',
   'accounts.undoMove': 'حذف هاد الحركة؟',
   'accounts.repayment': 'سداد',
+  // v1.6 — inbox
+  'inbox.title': 'الإشعارات',
+  'inbox.empty': 'ما كاين حتى إشعار دابا. التذكيرات ديال السلف، الفواتير، الدارت والملاحظات غادي تبان هنا.',
+  'inbox.upcoming': 'الجاية',
+  'inbox.clear': 'مسح الكل',
+  'inbox.clearTitle': 'مسح جميع الإشعارات؟',
+  'inbox.clearBody': 'كيتحيدو من هاد اللائحة ومن شريط الإشعارات ديال التلفون. التذكيرات الجاية كتبقى.',
 };

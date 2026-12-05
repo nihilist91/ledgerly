@@ -1,6 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { Alert } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { t } from '@/i18n/core';
 import { formatMonth } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -10,6 +10,7 @@ import { ACTION_DONE, ACTION_PAID, actionFromResponse, Notifications, syncNotifi
 import { monthRecap } from '@/lib/recap';
 import { dartStatus, monthKey, shiftMonth } from '@/lib/wallet';
 import { useLedger, useSnapshot } from '@/store/useLedger';
+import { useInbox } from '@/store/useInbox';
 import { useMoney } from '@/store/useMoney';
 import { useNotes } from '@/store/useNotes';
 
@@ -116,6 +117,22 @@ export function NotificationSync() {
     handle(Notifications.getLastNotificationResponse());
     const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
+  }, []);
+
+  // In-app inbox: keep a copy of every notification that reaches the phone.
+  useEffect(() => {
+    const { sync, add } = useInbox.getState();
+    sync();
+    const received = Notifications.addNotificationReceivedListener((n) => add(n));
+    const tapped = Notifications.addNotificationResponseReceivedListener((r) => add(r.notification, true));
+    const app = AppState.addEventListener('change', (st) => {
+      if (st === 'active') sync();
+    });
+    return () => {
+      received.remove();
+      tapped.remove();
+      app.remove();
+    };
   }, []);
 
   return null;

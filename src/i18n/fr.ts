@@ -650,4 +650,11 @@ export const fr: Record<TKey, string> = {
   'accounts.historyHint': 'Appui long sur un virement ou un ajustement pour le supprimer. Les dépenses se modifient depuis le Portefeuille.',
   'accounts.undoMove': 'Supprimer ce mouvement ?',
   'accounts.repayment': 'Remboursement',
+  // v1.6 — inbox
+  'inbox.title': 'Notifications',
+  'inbox.empty': 'Aucune notification pour l’instant. Les rappels de prêts, factures, Dart et notes apparaîtront ici.',
+  'inbox.upcoming': 'À venir',
+  'inbox.clear': 'Tout effacer',
+  'inbox.clearTitle': 'Effacer toutes les notifications ?',
+  'inbox.clearBody': 'Elles sont retirées de cette liste et de la barre de notifications. Les rappels à venir restent.',
 };

@@ -15,6 +15,7 @@ import { dueLabel, firstName, formatMonth, relativeDay } from '@/lib/format';
 import { monthKey, shiftMonth } from '@/lib/wallet';
 import { DAY } from '@/lib/ledger';
 import { formatMoney } from '@/lib/money';
+import { useInbox } from '@/store/useInbox';
 import { useCurrency, useLedger, useSnapshot } from '@/store/useLedger';
 import { radius, useTheme } from '@/theme';
 
@@ -25,6 +26,7 @@ export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const currency = useCurrency();
   const userName = useLedger((s) => s.settings.userName);
+  const unread = useInbox((s) => s.unread);
   const entries = useLedger((s) => s.entries);
   const people = useLedger((s) => s.people);
   const { summaries, totals, loans } = useSnapshot();
@@ -68,6 +70,14 @@ export default function Dashboard() {
               <T v="label" color={c.primary} style={{ marginLeft: 6 }}>
                 {t('split.short')}
               </T>
+            </PressableScale>
+            <PressableScale accessibilityLabel={t('inbox.title')} onPress={() => router.push('/inbox')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={20} color={c.text} />
+              {unread > 0 && (
+                <View style={{ position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: c.owe, alignItems: 'center', justifyContent: 'center' }}>
+                  <T style={{ color: '#fff', fontSize: 10, fontWeight: '800', lineHeight: 12 }}>{unread > 9 ? '9+' : unread}</T>
+                </View>
+              )}
             </PressableScale>
             <PressableScale accessibilityLabel={t('tabs.settings')} onPress={() => router.push('/settings')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="settings-outline" size={20} color={c.text} />

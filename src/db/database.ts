@@ -173,6 +173,18 @@ const MIGRATIONS: string[] = [
   ALTER TABLE trips ADD COLUMN account_id TEXT;
   ALTER TABLE entries ADD COLUMN account_id TEXT;
   `,
+  // v6 — in-app notification inbox
+  `
+  CREATE TABLE IF NOT EXISTS inbox (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT,
+    url TEXT,
+    at INTEGER NOT NULL,
+    read INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS idx_inbox_at ON inbox(at);
+  `,
 ];
 
 export function migrate() {

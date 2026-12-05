@@ -673,6 +673,13 @@ export const en = {
   'accounts.historyHint': 'Long-press a transfer or adjustment to delete it. Expenses are edited from the Wallet.',
   'accounts.undoMove': 'Delete this movement?',
   'accounts.repayment': 'Repayment',
+  // v1.6 — inbox
+  'inbox.title': 'Notifications',
+  'inbox.empty': 'No notifications yet. Reminders for loans, bills, Dart and notes will show up here.',
+  'inbox.upcoming': 'Coming up',
+  'inbox.clear': 'Clear all',
+  'inbox.clearTitle': 'Clear all notifications?',
+  'inbox.clearBody': 'They are removed from this list and from your phone’s notification bar. Upcoming reminders stay.',
 } as const;
 
 export type TKey = keyof typeof en;
