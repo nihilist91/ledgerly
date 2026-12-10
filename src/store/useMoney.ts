@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as m from '@/db/money';
 import { newId } from '@/db/repo';
 import { activeTrip, crossedBudgets, monthKey, monthTotals, tripLogged, type BudgetUse } from '@/lib/wallet';
-import type { Account, Bill, Budgets, Category, Dart, Expense, Income, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
+import type { Account, Bill, Budgets, Category, Dart, Expense, Income, Jar, JarMove, Regular, ShoppingItem, Trip } from '@/lib/walletTypes';
 import { UNLOGGED } from '@/lib/walletTypes';
 
 interface MoneyState extends m.MoneyData {
@@ -20,6 +20,7 @@ interface MoneyState extends m.MoneyData {
     billId?: string | null;
     period?: string | null;
     dartId?: string | null;
+    regularId?: string | null;
     accountId?: string | null;
     qty?: string | null;
     note?: string | null;
@@ -46,6 +47,9 @@ interface MoneyState extends m.MoneyData {
   saveDart: (d: Omit<Dart, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => void;
   removeDart: (id: string) => void;
   payDart: (dart: Dart, amount: number, accountId?: string | null) => BudgetUse[];
+  saveRegular: (r: Omit<Regular, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => Regular;
+  removeRegular: (id: string) => void;
+  payRegular: (r: Regular, amount: number, accountId?: string | null, note?: string | null) => BudgetUse[];
   saveAccount: (a: Omit<Account, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => Account;
   removeAccount: (id: string) => void;
   /** Move money between two accounts (e.g. ATM withdrawal: bank → cash). */
@@ -77,6 +81,7 @@ const empty: m.MoneyData = {
   darts: [],
   accounts: [],
   accountMoves: [],
+  regulars: [],
 };
 
 export const useMoney = create<MoneyState>((set, get) => ({
@@ -100,6 +105,7 @@ export const useMoney = create<MoneyState>((set, get) => ({
       billId: input.billId ?? null,
       period: input.period ?? null,
       dartId: input.dartId ?? null,
+      regularId: input.regularId ?? null,
       accountId: input.accountId ?? null,
       qty: input.qty?.trim() || null,
       note: input.note?.trim() || null,
@@ -227,6 +233,17 @@ export const useMoney = create<MoneyState>((set, get) => ({
     set(m.loadMoney());
   },
   payDart: (dart, amount, accountId = null) => get().addExpense({ name: dart.name, amount, category: 'debt', dartId: dart.id, accountId }),
+  saveRegular: (r) => {
+    const reg: Regular = { ...r, id: r.id ?? newId(), createdAt: r.createdAt ?? Date.now() };
+    m.upsertRegular(reg);
+    set(m.loadMoney());
+    return reg;
+  },
+  removeRegular: (id) => {
+    m.deleteRegular(id);
+    set(m.loadMoney());
+  },
+  payRegular: (r, amount, accountId = null, note = null) => get().addExpense({ name: r.name, amount, category: r.category, regularId: r.id, accountId, note }),
   saveAccount: (a) => {
     const acc: Account = { ...a, id: a.id ?? newId(), createdAt: a.createdAt ?? Date.now() };
     m.upsertAccount(acc);

@@ -29,6 +29,7 @@ export interface Expense {
   billId: string | null;
   period: string | null; // 'YYYY-MM' for bill payments
   dartId: string | null; // set when this expense is a Dart contribution
+  regularId?: string | null; // set when this expense is a payment of a Regular (match, office breakfast…)
   accountId?: string | null; // account it was paid from
   qty: string | null; // "2 kg", "3", "1 L"
   note: string | null;
@@ -151,3 +152,18 @@ export interface JarMove {
 
 /** key = category or 'all' */
 export type Budgets = Record<string, number>;
+
+/** Something you pay for again and again: per time (football pitch 6 DH) or a shared pot you top up (office breakfast 100 DH). */
+export type RegularKind = 'each' | 'pot';
+export interface Regular {
+  id: string;
+  name: string;
+  amount: number; // usual amount, minor units
+  category: Category;
+  kind: RegularKind;
+  icon: string;
+  accountId: string | null; // usual account
+  active: boolean;
+  createdAt: number;
+}
+export const REGULAR_ICONS = ['football-outline', 'cafe-outline', 'restaurant-outline', 'basketball-outline', 'barbell-outline', 'water-outline', 'car-outline', 'cut-outline', 'people-outline', 'gift-outline', 'game-controller-outline', 'cash-outline'] as const;

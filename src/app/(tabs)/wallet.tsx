@@ -14,6 +14,7 @@ import { formatMoney } from '@/lib/money';
 import { billStatus, budgetUsage, dartStatus, incomeStatus, lastMonths, monthIncome, monthKey, monthTotals, shiftMonth, type BillStatus, type IncomeStatus, type DartStatus } from '@/lib/wallet';
 import { CATEGORY_META, UNLOGGED, type Category } from '@/lib/walletTypes';
 import { AccountsStrip } from '@/components/AccountsStrip';
+import { RegularsSection } from '@/components/RegularsSection';
 import { useDefaultAccountId } from '@/store/useAccounts';
 import { useCurrency } from '@/store/useLedger';
 import { jarBalance, useMoney } from '@/store/useMoney';
@@ -381,6 +382,8 @@ export default function Wallet() {
             );
           })
         )}
+
+        <RegularsSection />
 
         {/* Savings jars */}
         <SectionHeader title={t('jars.title')} action={t('jars.new')} onAction={() => router.push('/jar-form')} />

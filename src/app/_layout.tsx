@@ -71,6 +71,8 @@ export default function RootLayout() {
             <Stack.Screen name="recap" options={{ title: '' }} />
             <Stack.Screen name="account/[id]" options={{ title: '' }} />
             <Stack.Screen name="account-form" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('accounts.new') }} />
+            <Stack.Screen name="regular/[id]" options={{ title: '' }} />
+            <Stack.Screen name="regular-form" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('regulars.new') }} />
             <Stack.Screen name="inbox" options={{ title: t('inbox.title') }} />
             <Stack.Screen name="transfer" options={{ presentation: 'modal', animation: 'slide_from_bottom', headerShown: false }} />
             <Stack.Screen name="income" options={{ presentation: 'modal', animation: 'slide_from_bottom', title: t('income.title') }} />

@@ -1,5 +1,5 @@
 import { db } from './database';
-import type { Account, AccountMove, Bill, Budgets, Category, Dart, Expense, Income, IncomeReceipt, Jar, JarMove, ShoppingItem, Trip } from '@/lib/walletTypes';
+import type { Account, AccountMove, Bill, Budgets, Category, Dart, Expense, Income, IncomeReceipt, Jar, JarMove, Regular, RegularKind, ShoppingItem, Trip } from '@/lib/walletTypes';
 
 type Row = Record<string, unknown>;
 const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -15,6 +15,7 @@ const toExpense = (r: Row): Expense => ({
   billId: s(r.bill_id),
   period: s(r.period),
   dartId: s(r.dart_id),
+  regularId: s(r.regular_id),
   accountId: s(r.account_id),
   qty: s(r.qty),
   note: s(r.note),
@@ -93,6 +94,17 @@ const toDart = (r: Row): Dart => ({
   active: !!r.active,
   createdAt: Number(r.created_at),
 });
+const toRegular = (r: Row): Regular => ({
+  id: String(r.id),
+  name: String(r.name),
+  amount: Number(r.amount),
+  category: r.category as Category,
+  kind: (r.kind as RegularKind) ?? 'each',
+  icon: String(r.icon),
+  accountId: s(r.account_id),
+  active: !!r.active,
+  createdAt: Number(r.created_at),
+});
 const toJar = (r: Row): Jar => ({ id: String(r.id), name: String(r.name), target: Number(r.target), color: String(r.color), createdAt: Number(r.created_at) });
 const toMove = (r: Row): JarMove => ({ id: String(r.id), jarId: String(r.jar_id), amount: Number(r.amount), note: s(r.note), date: Number(r.date), accountId: s(r.account_id) });
 
@@ -109,6 +121,7 @@ export interface MoneyData {
   darts: Dart[];
   accounts: Account[];
   accountMoves: AccountMove[];
+  regulars: Regular[];
 }
 
 export function loadMoney(): MoneyData {
@@ -127,14 +140,15 @@ export function loadMoney(): MoneyData {
     darts: db.getAllSync<Row>('SELECT * FROM darts ORDER BY created_at ASC').map(toDart),
     accounts: db.getAllSync<Row>('SELECT * FROM accounts ORDER BY archived ASC, created_at ASC').map(toAccount),
     accountMoves: db.getAllSync<Row>('SELECT * FROM account_moves ORDER BY date DESC, created_at DESC').map(toAccountMove),
+    regulars: db.getAllSync<Row>('SELECT * FROM regulars ORDER BY active DESC, created_at ASC').map(toRegular),
   };
 }
 
 // ---------- expenses ----------
 export function insertExpense(e: Expense) {
   db.runSync(
-    `INSERT INTO expenses (id, name, amount, category, date, trip_id, bill_id, period, dart_id, qty, note, created_at, account_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount, category = excluded.category, date = excluded.date, trip_id = excluded.trip_id, bill_id = excluded.bill_id, period = excluded.period, dart_id = excluded.dart_id, qty = excluded.qty, note = excluded.note, created_at = excluded.created_at, account_id = excluded.account_id`,
+    `INSERT INTO expenses (id, name, amount, category, date, trip_id, bill_id, period, dart_id, qty, note, created_at, account_id, regular_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount, category = excluded.category, date = excluded.date, trip_id = excluded.trip_id, bill_id = excluded.bill_id, period = excluded.period, dart_id = excluded.dart_id, qty = excluded.qty, note = excluded.note, created_at = excluded.created_at, account_id = excluded.account_id, regular_id = excluded.regular_id`,
     e.id,
     e.name,
     e.amount,
@@ -148,6 +162,7 @@ export function insertExpense(e: Expense) {
     e.note,
     e.createdAt,
     e.accountId ?? null,
+    e.regularId ?? null,
   );
 }
 export const deleteExpense = (id: string) => db.runSync('DELETE FROM expenses WHERE id = ?', id);
@@ -248,6 +263,28 @@ export const deleteDart = (id: string) =>
     db.runSync('DELETE FROM darts WHERE id = ?', id);
   });
 
+// ---------- regulars ----------
+export function upsertRegular(r: Regular) {
+  db.runSync(
+    'INSERT INTO regulars (id, name, amount, category, kind, icon, account_id, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, amount = excluded.amount, category = excluded.category, kind = excluded.kind, icon = excluded.icon, account_id = excluded.account_id, active = excluded.active, created_at = excluded.created_at',
+    r.id,
+    r.name,
+    r.amount,
+    r.category,
+    r.kind,
+    r.icon,
+    r.accountId,
+    r.active ? 1 : 0,
+    r.createdAt,
+  );
+}
+/** Deleting a regular keeps its payments as normal expenses. */
+export const deleteRegular = (id: string) =>
+  db.withTransactionSync(() => {
+    db.runSync('UPDATE expenses SET regular_id = NULL WHERE regular_id = ?', id);
+    db.runSync('DELETE FROM regulars WHERE id = ?', id);
+  });
+
 // ---------- budgets ----------
 export function setBudget(key: string, amount: number) {
   if (amount > 0) db.runSync('INSERT INTO budgets (category, amount) VALUES (?, ?) ON CONFLICT(category) DO UPDATE SET amount = excluded.amount', key, amount);
@@ -281,6 +318,7 @@ export function upsertAccount(a: Account) {
 /** Deleting an account keeps the expenses etc. but forgets which account they used. */
 export const deleteAccount = (id: string) =>
   db.withTransactionSync(() => {
+    db.runSync('UPDATE regulars SET account_id = NULL WHERE account_id = ?', id);
     for (const tbl of ['expenses', 'income_receipts', 'jar_moves', 'trips', 'entries']) db.runSync(`UPDATE ${tbl} SET account_id = NULL WHERE account_id = ?`, id);
     db.runSync('DELETE FROM account_moves WHERE from_id = ? OR to_id = ?', id, id);
     db.runSync('DELETE FROM accounts WHERE id = ?', id);
@@ -304,6 +342,7 @@ export const deleteAccountMove = (id: string) => db.runSync('DELETE FROM account
 /** Must run inside the caller's transaction (repo.importAll). */
 export function importMoney(data: Partial<MoneyData>, mode: 'replace' | 'merge') {
   if (mode === 'replace') wipeMoney();
+  data.regulars?.forEach(upsertRegular);
   data.trips?.forEach(insertTrip);
   data.bills?.forEach(upsertBill);
   data.expenses?.forEach(insertExpense);
@@ -320,6 +359,6 @@ export function importMoney(data: Partial<MoneyData>, mode: 'replace' | 'merge')
 
 export function wipeMoney() {
   db.execSync(
-    'DELETE FROM expenses; DELETE FROM trips; DELETE FROM shopping_items; DELETE FROM bills; DELETE FROM budgets; DELETE FROM jar_moves; DELETE FROM jars; DELETE FROM income_receipts; DELETE FROM incomes; DELETE FROM darts; DELETE FROM account_moves; DELETE FROM accounts;',
+    'DELETE FROM expenses; DELETE FROM trips; DELETE FROM shopping_items; DELETE FROM bills; DELETE FROM budgets; DELETE FROM jar_moves; DELETE FROM jars; DELETE FROM income_receipts; DELETE FROM incomes; DELETE FROM darts; DELETE FROM account_moves; DELETE FROM accounts; DELETE FROM regulars;',
   );
 }

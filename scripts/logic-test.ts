@@ -190,6 +190,7 @@ import { noteIsEmpty } from '../src/lib/noteTypes';
 
 // ---------- v1.5: account balances ----------
 import { accountBalance, accountTxns } from '../src/lib/accounts';
+import { regularStats } from '../src/lib/regulars';
 {
   const T0 = new Date(2026, 10, 29, 20).getTime();
   const at = (h: number) => new Date(2026, 10, 30, h).getTime();
@@ -223,4 +224,26 @@ import { accountBalance, accountTxns } from '../src/lib/accounts';
   assert.equal(accountBalance(cash, data), 10000 - 1000 - 500 - 30000);
   assert.equal(accountTxns(tgr, data).length, 3);
   console.log('v1.5 accounts OK');
+}
+
+// ---------- v1.7 regulars ----------
+{
+
+  const D = 24 * 3600 * 1000;
+  const now = new Date(2026, 11, 10, 12).getTime();
+  const pot: any = { id: 'bf', name: 'Office breakfast', amount: 10000, category: 'cafe', kind: 'pot', icon: 'cafe-outline', accountId: null, active: true, createdAt: 0 };
+  const match: any = { ...pot, id: 'fm', name: 'Football', amount: 600, category: 'fun', kind: 'each' };
+  const ex = (id: string, rid: string, amount: number, daysAgo: number): any => ({ id, name: '', amount, category: 'cafe', date: now - daysAgo * D, regularId: rid });
+  const expenses = [ex('a', 'bf', 10000, 38), ex('b', 'bf', 10000, 20), ex('c', 'bf', 10000, 2), ex('m1', 'fm', 600, 1), ex('m2', 'fm', 600, 8), ex('m3', 'fm', 600, 15), ex('x', 'other', 999, 1)];
+  const p = regularStats(pot, expenses, now);
+  assert.equal(p.count, 3);
+  assert.equal(p.avgGap, 18); // (38 − 2) / 2
+  assert.equal(p.daysSince, 2);
+  assert.equal(p.perDay, Math.round(10000 / 18));
+  assert.equal(p.nextAround, now - 2 * D + 18 * D);
+  const m = regularStats(match, expenses, now);
+  assert.equal(m.monthCount, 2); // 9 Dec and 2 Dec — 25 Nov is last month
+  assert.equal(m.monthTotal, 1200);
+  assert.equal(m.nextAround, null);
+  console.log('v1.7 regulars OK');
 }

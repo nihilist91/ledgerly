@@ -185,6 +185,22 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_inbox_at ON inbox(at);
   `,
+  // v7 — regulars (football pitch, office breakfast pot…)
+  `
+  CREATE TABLE IF NOT EXISTS regulars (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    amount INTEGER NOT NULL DEFAULT 0,
+    category TEXT NOT NULL DEFAULT 'other',
+    kind TEXT NOT NULL DEFAULT 'each',
+    icon TEXT NOT NULL DEFAULT 'cash-outline',
+    account_id TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at INTEGER NOT NULL
+  );
+  ALTER TABLE expenses ADD COLUMN regular_id TEXT;
+  CREATE INDEX IF NOT EXISTS idx_expenses_regular ON expenses(regular_id);
+  `,
 ];
 
 export function migrate() {
