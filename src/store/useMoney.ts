@@ -4,6 +4,7 @@ import { newId } from '@/db/repo';
 import { activeTrip, crossedBudgets, monthKey, monthTotals, tripLogged, type BudgetUse } from '@/lib/wallet';
 import type { Account, Bill, Budgets, Category, Dart, Expense, Income, Jar, JarMove, Regular, ShoppingItem, Trip } from '@/lib/walletTypes';
 import { UNLOGGED } from '@/lib/walletTypes';
+import { t as tr } from '@/i18n/core';
 
 interface MoneyState extends m.MoneyData {
   ready: boolean;
@@ -68,6 +69,9 @@ interface MoneyState extends m.MoneyData {
   removeMove: (id: string) => void;
 }
 
+/** The bank → Cash withdrawal created when a souk trip starts from a bank account. */
+const tripMoveId = (tripId: string) => `trip:${tripId}`;
+
 const empty: m.MoneyData = {
   expenses: [],
   trips: [],
@@ -129,7 +133,22 @@ export const useMoney = create<MoneyState>((set, get) => ({
   startTrip: (cashStart, accountId = null) => {
     const existing = activeTrip(get().trips);
     if (existing) return existing;
-    const t: Trip = { id: newId(), startedAt: Date.now(), endedAt: null, cashStart, cashEnd: null, note: null, accountId };
+    const now = Date.now();
+    const id = newId();
+    let tripAccount = accountId;
+    // Cash taken from a bank = an ATM withdrawal: the bank goes down now, the trip spends from Cash,
+    // and whatever comes back home stays in Cash.
+    const from = get().accounts.find((a) => a.id === accountId);
+    if (from && from.kind !== 'cash' && cashStart && cashStart > 0) {
+      let cash = get().accounts.find((a) => a.kind === 'cash' && !a.archived);
+      if (!cash) {
+        cash = { id: newId(), name: tr('accounts.cash'), kind: 'cash', color: '#12A27A', opening: 0, openingDate: now, archived: false, createdAt: now };
+        m.upsertAccount(cash);
+      }
+      m.insertAccountMove({ id: tripMoveId(id), kind: 'transfer', fromId: from.id, toId: cash.id, amount: cashStart, note: tr('trip.withdrawNote'), date: now, createdAt: now });
+      tripAccount = cash.id;
+    }
+    const t: Trip = { id, startedAt: now, endedAt: null, cashStart, cashEnd: null, note: null, accountId: tripAccount };
     m.insertTrip(t);
     set(m.loadMoney());
     return t;
@@ -166,10 +185,14 @@ export const useMoney = create<MoneyState>((set, get) => ({
   },
   updateTrip: (t) => {
     m.insertTrip(t);
+    // Keep the ATM withdrawal of this trip equal to the cash taken.
+    const move = get().accountMoves.find((x) => x.id === tripMoveId(t.id));
+    if (move && t.cashStart && t.cashStart !== move.amount) m.insertAccountMove({ ...move, amount: t.cashStart });
     set(m.loadMoney());
   },
   removeTrip: (id) => {
     m.deleteTrip(id);
+    m.deleteAccountMove(tripMoveId(id));
     set(m.loadMoney());
   },
 

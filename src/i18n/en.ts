@@ -723,6 +723,8 @@ export const en = {
   'regulars.preset.gym': 'Gym',
   'regulars.preset.hammam': 'Hammam',
   'regulars.preset.barber': 'Barber',
+  'trip.withdrawNote': 'Souk trip — cash withdrawal',
+  'trip.withdrawHint': 'The cash you take is moved from this bank to Cash now (like an ATM withdrawal). What you buy is taken from Cash, and what comes back home stays in Cash.',
 } as const;
 
 export type TKey = keyof typeof en;

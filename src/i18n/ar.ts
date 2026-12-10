@@ -700,4 +700,6 @@ export const ar: Record<TKey, string> = {
   'regulars.preset.gym': 'الصالة',
   'regulars.preset.hammam': 'الحمام',
   'regulars.preset.barber': 'الحجام',
+  'trip.withdrawNote': 'تقضية السوق — سحب الكاش',
+  'trip.withdrawHint': 'الفلوس اللي خديتي كيتنقصو من هاد البنك وكيدخلو للكاش دابا (بحال السحب من الشباك). المشتريات كتنقص من الكاش، واللي رجع معاك كيبقى في الكاش.',
 };

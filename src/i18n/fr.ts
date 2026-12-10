@@ -700,4 +700,6 @@ export const fr: Record<TKey, string> = {
   'regulars.preset.gym': 'Salle de sport',
   'regulars.preset.hammam': 'Hammam',
   'regulars.preset.barber': 'Coiffeur',
+  'trip.withdrawNote': 'Course souk — retrait d’espèces',
+  'trip.withdrawHint': 'L’argent pris passe de cette banque vers Espèces maintenant (comme un retrait GAB). Les achats sont pris sur Espèces et ce qui reste reste dans Espèces.',
 };

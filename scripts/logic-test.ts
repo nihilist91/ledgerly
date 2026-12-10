@@ -247,3 +247,24 @@ import { regularStats } from '../src/lib/regulars';
   assert.equal(m.nextAround, null);
   console.log('v1.7 regulars OK');
 }
+
+// ---------- v1.7.1 souk trip from a bank = ATM withdrawal ----------
+{
+  const T0 = new Date(2026, 11, 1).getTime();
+  const tgr: any = { id: 'tgr', name: 'TGR', kind: 'bank', color: '#000', opening: 300000, openingDate: T0, archived: false, createdAt: T0 };
+  const cash: any = { id: 'cash', name: 'Cash', kind: 'cash', color: '#000', opening: 0, openingDate: T0, archived: false, createdAt: T0 };
+  const at = (h: number) => T0 + h * 3600000;
+  const data: any = {
+    accounts: [tgr, cash],
+    // what startTrip(20000, 'tgr') records: a transfer TGR → Cash, and the trip runs on Cash
+    moves: [{ id: 'trip:t1', kind: 'transfer', fromId: 'tgr', toId: 'cash', amount: 20000, note: 'Souk trip', date: at(1), createdAt: at(1) }],
+    expenses: [
+      { id: 'i1', name: 'Fromage', amount: 1200, category: 'food', date: at(2), tripId: 't1', accountId: 'cash' },
+      { id: 'i2', name: 'Fruits', amount: 13200, category: 'food', date: at(2), tripId: 't1', accountId: 'cash' },
+    ],
+    receipts: [], incomes: [], jarMoves: [], jars: [], entries: [], people: [],
+  };
+  assert.equal(accountBalance(tgr, data), 300000 - 20000); // 200 DH left TGR at the start
+  assert.equal(accountBalance(cash, data), 20000 - 14400); // 56 DH came back home in Cash
+  console.log('v1.7.1 trip withdrawal OK');
+}

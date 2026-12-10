@@ -36,6 +36,7 @@ export default function TripScreen() {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [sheetKey, setSheetKey] = useState(0);
   const cashAccount = useDefaultAccountId('cash');
+  const accounts = useMoney((s) => s.accounts);
   const [startAccount, setStartAccount] = useState<string | null>(cashAccount);
 
   const trip = params.id ? trips.find((x) => x.id === params.id) : activeTrip(trips);
@@ -69,6 +70,11 @@ export default function TripScreen() {
           </T>
           <AmountKeypad value={cashExpr} onChange={setCashExpr} currency={currency} accent={c.owed} />
           <AccountPicker value={startAccount} onChange={setStartAccount} label={t('accounts.tripFrom')} />
+          {accounts.find((a) => a.id === startAccount && a.kind !== 'cash') && (
+            <T v="caption" muted style={{ marginTop: 8 }}>
+              {t('trip.withdrawHint')}
+            </T>
+          )}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
             <Button title={t('trip.noCount')} kind="soft" onPress={() => begin(null)} style={{ flex: 1 }} />
             <Button title={t('trip.go')} icon="play" color={c.owed} onPress={() => begin(cash)} disabled={cash <= 0} style={{ flex: 1 }} />
